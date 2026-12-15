@@ -1,0 +1,88 @@
+<p align="center">
+  <img src="docs/icon.png" width="120" alt="Patika ikonu">
+</p>
+
+<h1 align="center">Patika 🚶</h1>
+<p align="center"><b>Eğimi hesaba katan, sana özel kalori hesaplayan yürüyüş takip uygulaması</b></p>
+
+<p align="center">
+  <a href="https://github.com/inanx12/yuruyus-uygulamasi/releases/latest/download/Patika.apk">
+    <b>📲 APK'yı indir (Android)</b>
+  </a>
+</p>
+
+<p align="center">
+  <img src="docs/home_dark.png" width="200">
+  <img src="docs/summary_dark.png" width="200">
+  <img src="docs/home_light.png" width="200">
+  <img src="docs/onboarding.png" width="200">
+</p>
+
+---
+
+## Özellikler
+
+| | |
+|---|---|
+| ⚡ **Anlık hız** | GPS Doppler hızıyla km/s, ortalama hız, maksimum hız, tempo (dk/km) |
+| 🗺️ **Canlı rota** | OpenStreetMap üzerinde rotan; çizgi **eğime göre renklenir** (🔴 yokuş yukarı · 🟢 düz · 🔵 yokuş aşağı) |
+| ⛰️ **Eğim algılama** | Anlık eğim yüzdesi, toplam tırmanış / iniş, yol tipi dağılımı, yükseklik profili grafiği. Telefonda **barometre** varsa onu kullanır (çok daha hassas) |
+| 🔥 **Kişisel kalori** | Boy, kilo, yaş, cinsiyet + anlık hız + eğim → saniye saniye kalori. Toplam ve aktif kalori ayrı |
+| ⏱️ **Süre** | Duraklat / devam et, ekran kapalıyken de takip (bildirimli arka plan servisi) |
+| 🏆 **Motivasyon** | Günlük hedef halkası, 🔥 gün serisi, son 7 gün grafiği, rekorlar, "≈ 1 simit yaktın 🥯" karşılıkları |
+| 🌗 **Tema** | Açık, koyu ve sistem teması |
+| 🔒 **Gizlilik** | Hesap yok, sunucu yok. Tüm veriler sadece telefonunda |
+
+## Telefona kurulum
+
+1. Telefonundan **[Patika.apk](https://github.com/inanx12/yuruyus-uygulamasi/releases/latest/download/Patika.apk)** dosyasını indir.
+2. Dosyayı aç. Android "bilinmeyen kaynak" uyarısı verirse tarayıcına **bu kaynaktan yüklemeye izin ver**.
+3. Uygulamayı açınca konum iznine **"Uygulamayı kullanırken"** de, bildirim iznine de izin ver (ekran kapalıyken takip için).
+
+> Her `git push` sonrası GitHub Actions yeni bir APK derleyip [Releases](https://github.com/inanx12/yuruyus-uygulamasi/releases) sayfasına koyar. Yeni sürüm eskisinin üstüne kurulur, geçmişin silinmez.
+
+## Kalori nasıl hesaplanıyor? 🧪
+
+Klasik "MET tablosu" yerine, her saniye hız ve eğime göre oksijen tüketimi hesaplanır:
+
+```
+Dinlenme  : Mifflin-St Jeor BMR  →  kişiye özel dinlenme VO₂ (boy, kilo, yaş, cinsiyet)
+Düz/yokuş : ACSM yürüme denklemi  VO₂ = 0.1·S + 1.8·S·G    (S: m/dk, G: eğim)
+İniş      : Minetti (2002) eğim-maliyet eğrisi ile ölçeklenmiş yatay maliyet
+Koşu      : > 8 km/s'de ACSM koşu denklemi  VO₂ = 0.2·S + 0.9·S·G
+Kalori    : 1 L O₂ ≈ 5 kcal
+```
+
+Örnek (75 kg, 21 yaş, 178 cm erkek, 5 km/s): düz yolda ~260 kcal/saat, %8 yokuşta ~530 kcal/saat (yokuş = 2 kat!).
+
+**GPS gürültüsüne karşı:** 30 m'den kötü doğruluktaki noktalar atılır, dururken GPS titremesi mesafeye eklenmez, yükseklik yumuşatılır ve eğim en az 20-30 m'lik parçalar üzerinden hesaplanır.
+
+## Geliştirme
+
+Flutter ile yazıldı (iOS'a geçiş aynı kodla yapılabilir).
+
+```bash
+flutter pub get
+flutter test          # kalori modeli + takip motoru testleri
+flutter run           # bağlı telefonda çalıştır
+flutter build apk     # APK derle
+```
+
+```
+lib/
+├── services/
+│   ├── calorie_calculator.dart   # ACSM + Minetti + Mifflin-St Jeor
+│   ├── walk_tracker.dart         # GPS, barometre, hız, eğim, filtreler
+│   └── storage.dart
+├── screens/                      # Bugün, Takip, Özet, Geçmiş, Profil
+├── widgets/                      # Halka, grafikler, harita
+└── theme.dart                    # Açık / koyu tema
+```
+
+### APK imzası hakkında
+
+Bu repo herkese açık olduğu için, kolay kurulum adına imza anahtarı (`android/app/patika-release.jks`) repoda duruyor. Kişisel kullanım için sorun değil. Uygulamayı Play Store'a koymak istersen yeni bir anahtar oluşturup GitHub **Settings → Secrets → Actions** altına `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` olarak ekle; workflow otomatik olarak onu kullanır.
+
+---
+
+Harita verisi © [OpenStreetMap](https://www.openstreetmap.org/copyright) katkıcıları, koyu harita © [CARTO](https://carto.com/attributions).
