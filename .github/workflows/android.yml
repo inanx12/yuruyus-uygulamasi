@@ -22,6 +22,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
       - uses: subosito/flutter-action@v2
         with:
@@ -65,9 +66,18 @@ jobs:
 
       - name: APK derle
         run: |
-          flutter build apk --release \
-            --build-name=1.0.${{ github.run_number }} \
-            --build-number=${{ github.run_number }}
+          # Maven Central bazen geçici olarak 429 (çok fazla istek) döner;
+          # bu yüzden bekleyerek birkaç kez deniyoruz.
+          for i in 1 2 3; do
+            if flutter build apk --release \
+                --build-name=1.0.${{ github.run_number }} \
+                --build-number=${{ github.run_number }}; then
+              break
+            fi
+            if [ "$i" = 3 ]; then exit 1; fi
+            echo "Derleme başarısız, $((i * 60)) sn sonra tekrar denenecek..."
+            sleep $((i * 60))
+          done
           cp build/app/outputs/flutter-apk/app-release.apk Patika.apk
 
       - name: Artifact olarak yükle
