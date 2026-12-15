@@ -15,7 +15,8 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "io.github.inanx12.patika"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler en az API 37 ile derlenmeyi istiyor.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -68,4 +69,12 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Yürüyüş algılama (Activity Recognition Transition API)
+    implementation("com.google.android.gms:play-services-location:21.3.0")
+    // Algılamadan birkaç dakika sonra doğrulama işi
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("androidx.core:core-ktx:1.13.1")
 }

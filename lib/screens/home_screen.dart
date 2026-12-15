@@ -1,32 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../services/walk_tracker.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/detection_ui.dart';
 import 'history_screen.dart';
-import 'tracking_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
-
-  Future<void> _start(BuildContext context) async {
-    final msg = await WalkTracker.ensurePermission();
-    if (!context.mounted) return;
-    if (msg != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
-      );
-      return;
-    }
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => const TrackingScreen(),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -145,8 +127,15 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(height: 16),
 
           // ---- Başla butonu ----
-          _StartButton(onTap: () => _start(context)),
+          _StartButton(onTap: () => launchTracking(context)),
           const SizedBox(height: 16),
+
+          if (!state.walkDetection &&
+              !state.detectionPromoDismissed &&
+              Theme.of(context).platform == TargetPlatform.android) ...[
+            const DetectionPromoCard(),
+            const SizedBox(height: 16),
+          ],
 
           // ---- Günün motivasyonu ----
           Container(

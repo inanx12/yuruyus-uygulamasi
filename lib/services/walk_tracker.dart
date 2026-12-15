@@ -51,10 +51,49 @@ class GpsFix {
 ///   yüksekliği kullanılır; ikisi de üstel ortalama ile yumuşatılır.
 /// * Eğim, en az 20-30 m'lik yatay parçalar üzerinden hesaplanır.
 class WalkTracker extends ChangeNotifier {
-  WalkTracker(this.profile) : _calc = CalorieCalculator(profile);
+  WalkTracker(
+    this.profile, {
+    this.autoPauseEnabled = true,
+    this.autoFinishEnabled = true,
+  }) : _calc = CalorieCalculator(profile);
 
   final UserProfile profile;
   final CalorieCalculator _calc;
+
+  // ---- Otomatik duraklatma / bitirme ayarları ----
+  final bool autoPauseEnabled;
+  final bool autoFinishEnabled;
+
+  /// Bu kadar saniye hareketsiz kalınca otomatik duraklatılır.
+  static const autoPauseAfterSec = 20;
+
+  /// Bu kadar saniye hareketsiz kalınca "bitireyim mi?" diye sorulur.
+  static const stopSuggestAfterSec = 180;
+
+  /// Cevap gelmezse bu kadar saniye sonra yürüyüş kendiliğinden kaydedilir.
+  static const autoFinishAfterSec = 600;
+
+  /// Hareketsizlik nedeniyle otomatik duraklatıldı mı?
+  bool autoPaused = false;
+
+  /// Kesintisiz hareketsiz geçen süre (saniye).
+  int stillSec = 0;
+
+  /// "Bitireyim mi?" sorusu soruldu ve henüz cevaplanmadı.
+  bool stopSuggested = false;
+
+  /// Yürüyüş algılamadan geriye dönük eklenen süre (saniye).
+  int backfilledSec = 0;
+  int backfilledSteps = 0;
+
+  /// Otomatik duraklatma durumu değiştiğinde.
+  void Function(bool paused)? onAutoPauseChanged;
+
+  /// Uzun süre durulduğunda (bitirme önerisi).
+  VoidCallback? onStopSuggested;
+
+  /// Öneriye cevap gelmediğinde yürüyüş otomatik bitirilmeli.
+  VoidCallback? onAutoFinish;
 
   TrackerStatus status = TrackerStatus.idle;
   DateTime? startedAt;
@@ -97,11 +136,12 @@ class WalkTracker extends ChangeNotifier {
   Terrain get terrain => terrainOf(grade);
   double get speedKmh => speedMps * 3.6;
   double get avgSpeedKmh => elapsedSec == 0 ? 0 : distanceM / elapsedSec * 3.6;
-  int get estimatedSteps {
-    final stride =
-        profile.heightCm / 100 * (profile.sex == Sex.male ? 0.415 : 0.413);
-    return (distanceM / stride).round();
-  }
+  double get strideM =>
+      profile.heightCm / 100 * (profile.sex == Sex.male ? 0.415 : 0.413);
+  int get estimatedSteps => (distanceM / strideM).round();
+
+  /// Hareketsiz kalınmaya devam edilirse otomatik bitirmeye kalan süre.
+  int get secondsUntilAutoFinish => math.max(0, autoFinishAfterSec - stillSec);
 
   // ------------------------------------------------------------------
   // Platform bağlantısı
@@ -155,10 +195,11 @@ class WalkTracker extends ChangeNotifier {
     return const LocationSettings(accuracy: LocationAccuracy.best);
   }
 
-  Future<void> start() async {
+  Future<void> start({int backfillSec = 0, int backfillSteps = 0}) async {
     if (status != TrackerStatus.idle) return;
     status = TrackerStatus.running;
     startedAt = DateTime.now();
+    applyBackfill(backfillSec, backfillSteps);
     notifyListeners();
 
     _posSub =
@@ -185,11 +226,54 @@ class WalkTracker extends ChangeNotifier {
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => tick(1));
   }
 
+  /// Yürüyüş algılandıktan sonra, kullanıcı "Başlat"a basana kadar geçen
+  /// kısmı (GPS'siz) yürüyüşe ekler. Apple Watch'taki "geriye dönük kayıt"
+  /// mantığı: ne zaman onaylarsan onayla, yürüyüşün baştan sayılır.
+  @visibleForTesting
+  void applyBackfill(int seconds, int steps) {
+    if (seconds <= 0) return;
+    seconds = math.min(seconds, 3600); // makul üst sınır
+    // Adım sayacı yoksa ortalama yürüyüş hızı (~4.5 km/s) varsayılır.
+    final d = steps > 0 ? steps * strideM : seconds * 1.25;
+    final v = (d / seconds).clamp(0.0, 3.0);
+    backfilledSec = seconds;
+    backfilledSteps = steps > 0 ? steps : (d / strideM).round();
+    startedAt = (startedAt ?? DateTime.now()).subtract(
+      Duration(seconds: seconds),
+    );
+    elapsedSec += seconds;
+    distanceM += d;
+    flatM += d; // eğim bilinmiyor → düz kabul edilir
+    kcal += _calc.totalKcal(v, 0, seconds.toDouble());
+    activeKcal += _calc.activeKcal(v, 0, seconds.toDouble());
+  }
+
   void pause() {
     if (status != TrackerStatus.running) return;
     status = TrackerStatus.paused;
     speedMps = 0;
+    _setAutoPaused(false);
+    stillSec = 0;
+    stopSuggested = false;
     notifyListeners();
+  }
+
+  /// "Devam ediyorum": bitirme önerisini iptal eder, sayacı sıfırlar.
+  void dismissStopSuggestion() {
+    stopSuggested = false;
+    stillSec = math.min(stillSec, autoPauseAfterSec);
+    notifyListeners();
+  }
+
+  void _setAutoPaused(bool v) {
+    if (autoPaused == v) return;
+    autoPaused = v;
+    if (v) {
+      // Duraklamada GPS kayması mesafeye eklenmesin.
+      _segStartAlt = _smoothAlt;
+      _segDist = 0;
+    }
+    onAutoPauseChanged?.call(v);
   }
 
   void resume() {
@@ -254,7 +338,6 @@ class WalkTracker extends ChangeNotifier {
   @visibleForTesting
   void tick(double dtSec) {
     if (status != TrackerStatus.running) return;
-    elapsedSec += dtSec.round();
 
     // 6 sn'den uzun süredir GPS gelmiyorsa hız yavaşça sıfıra iner.
     final lastFix = _lastFixTime;
@@ -264,6 +347,35 @@ class WalkTracker extends ChangeNotifier {
       if (speedMps < 0.2) speedMps = 0;
     }
 
+    // ---- Hareketsizlik takibi ----
+    if (speedMps == 0) {
+      stillSec += dtSec.round();
+    } else {
+      stillSec = 0;
+      stopSuggested = false;
+      _setAutoPaused(false);
+    }
+    if (autoPauseEnabled && stillSec >= autoPauseAfterSec) {
+      _setAutoPaused(true);
+    }
+    if (autoFinishEnabled) {
+      if (!stopSuggested && stillSec >= stopSuggestAfterSec) {
+        stopSuggested = true;
+        onStopSuggested?.call();
+      }
+      if (stopSuggested && stillSec >= autoFinishAfterSec) {
+        notifyListeners();
+        onAutoFinish?.call();
+        return;
+      }
+    }
+
+    if (autoPaused) {
+      notifyListeners();
+      return; // otomatik duraklamada süre ve kalori işlemez
+    }
+
+    elapsedSec += dtSec.round();
     kcal += _calc.totalKcal(speedMps, grade, dtSec);
     activeKcal += _calc.activeKcal(speedMps, grade, dtSec);
     notifyListeners();
@@ -316,6 +428,15 @@ class WalkTracker extends ChangeNotifier {
     }
     if (measured < 0.3) measured = 0;
     measured = math.min(measured, 12); // 43 km/s üstü GPS hatasıdır
+
+    // Otomatik duraklamadayken yalnızca net bir hareket (~3 km/s üstü)
+    // kaydı devam ettirir; GPS kayması "yürüyor" sanılmasın.
+    if (autoPaused && measured < 0.8) {
+      speedMps = 0;
+      _lastAccepted = fix;
+      notifyListeners();
+      return;
+    }
     speedMps = speedMps * 0.6 + measured * 0.4;
     if (speedMps < 0.15) speedMps = 0;
     if (distanceM > 50 && speedMps > maxSpeedMps) maxSpeedMps = speedMps;

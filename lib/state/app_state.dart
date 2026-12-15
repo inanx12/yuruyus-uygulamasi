@@ -15,6 +15,19 @@ class AppState extends ChangeNotifier {
   List<Walk> walks = [];
   bool loaded = false;
 
+  // ---- Akıllı özellikler ----
+  /// Hareketsiz kalınca kaydı otomatik duraklat (Strava tarzı).
+  bool autoPause = true;
+
+  /// Uzun süre durunca "bitireyim mi?" sor, cevap yoksa kaydet.
+  bool autoFinish = true;
+
+  /// Uygulama kapalıyken yürüyüşü algıla ve bildirim gönder.
+  bool walkDetection = false;
+
+  /// Ana sayfadaki "yürüyüş algılama" tanıtım kartı kapatıldı mı?
+  bool detectionPromoDismissed = false;
+
   Future<void> load() async {
     profile = await _storage.loadProfile();
     themeMode = switch (await _storage.loadThemeMode()) {
@@ -23,6 +36,11 @@ class AppState extends ChangeNotifier {
       _ => ThemeMode.system,
     };
     walks = await _storage.loadWalks();
+    autoPause = await _storage.loadBool('autoPause') ?? true;
+    autoFinish = await _storage.loadBool('autoFinish') ?? true;
+    walkDetection = await _storage.loadBool('walkDetection') ?? false;
+    detectionPromoDismissed =
+        await _storage.loadBool('detectionPromoDismissed') ?? false;
     loaded = true;
     notifyListeners();
   }
@@ -37,6 +55,32 @@ class AppState extends ChangeNotifier {
     themeMode = m;
     notifyListeners();
     await _storage.saveThemeMode(m.name);
+  }
+
+  Future<void> setAutoPause(bool v) async {
+    autoPause = v;
+    notifyListeners();
+    await _storage.saveBool('autoPause', v);
+  }
+
+  Future<void> setAutoFinish(bool v) async {
+    autoFinish = v;
+    notifyListeners();
+    await _storage.saveBool('autoFinish', v);
+  }
+
+  Future<void> setWalkDetection(bool v) async {
+    walkDetection = v;
+    if (v) detectionPromoDismissed = true;
+    notifyListeners();
+    await _storage.saveBool('walkDetection', v);
+    if (v) await _storage.saveBool('detectionPromoDismissed', true);
+  }
+
+  Future<void> dismissDetectionPromo() async {
+    detectionPromoDismissed = true;
+    notifyListeners();
+    await _storage.saveBool('detectionPromoDismissed', true);
   }
 
   Future<void> addWalk(Walk w) async {

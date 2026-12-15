@@ -1,4 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+
+import '../services/native_bridge.dart';
+import '../state/app_state.dart';
+import '../widgets/detection_ui.dart';
 
 import 'history_screen.dart';
 import 'home_screen.dart';
@@ -13,6 +19,34 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  StreamSubscription<NativeAction>? _sub;
+
+  @override
+  void initState() {
+    super.initState();
+    final bridge = NativeBridge.instance;
+    // Uygulama açıkken gelen bildirim eylemleri.
+    _sub = bridge.actions.listen((a) {
+      if (mounted) handleDetectionAction(context, a);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // Uygulama bir bildirimle açıldıysa.
+      final a = await bridge.takeLaunchAction();
+      if (a != null && mounted) await handleDetectionAction(context, a);
+      // Algılama açıksa kaydı tazele (izin geri alındıysa ayarı kapat).
+      if (!mounted) return;
+      final state = AppScope.read(context);
+      if (state.walkDetection && !await bridge.enableDetection()) {
+        await state.setWalkDetection(false);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

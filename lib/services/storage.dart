@@ -39,6 +39,16 @@ class Storage {
     await prefs.setString(_themeKey, mode);
   }
 
+  Future<bool?> loadBool(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(key);
+  }
+
+  Future<void> saveBool(String key, bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(key, value);
+  }
+
   Future<File> _walksFile() async {
     final dir = await getApplicationDocumentsDirectory();
     return File('${dir.path}/walks.json');

@@ -29,6 +29,8 @@
 | ⛰️ **Eğim algılama** | Anlık eğim yüzdesi, toplam tırmanış / iniş, yol tipi dağılımı, yükseklik profili grafiği. Telefonda **barometre** varsa onu kullanır (çok daha hassas) |
 | 🔥 **Kişisel kalori** | Boy, kilo, yaş, cinsiyet + anlık hız + eğim → saniye saniye kalori. Toplam ve aktif kalori ayrı |
 | ⏱️ **Süre** | Duraklat / devam et, ekran kapalıyken de takip (bildirimli arka plan servisi) |
+| 🧠 **Yürüyüş algılama** | Başlatmayı unutursan ~3 dk içinde *"Yürüyüşe çıktın gibi görünüyor"* bildirimi. **Konum kullanmaz** (Google Activity Recognition + adım sayacı). "Başlat"a bastığında kaçırdığın dakikalar ve adımlar da eklenir |
+| ⏸️ **Otomatik duraklat / bitir** | 20 sn durunca süre durur, yürüyünce devam eder. 3 dk durunca "bitireyim mi?" diye sorar, cevap yoksa 10. dk'da kaydeder |
 | 🏆 **Motivasyon** | Günlük hedef halkası, 🔥 gün serisi, son 7 gün grafiği, rekorlar, "≈ 1 simit yaktın 🥯" karşılıkları |
 | 🌗 **Tema** | Açık, koyu ve sistem teması |
 | 🔒 **Gizlilik** | Hesap yok, sunucu yok. Tüm veriler sadece telefonunda |

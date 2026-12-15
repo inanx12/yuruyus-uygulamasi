@@ -5,6 +5,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/detection_ui.dart';
 import 'onboarding_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -126,6 +127,50 @@ class ProfileScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
+          const SectionTitle('Akıllı özellikler'),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                SmartToggle(
+                  icon: Icons.sensors_rounded,
+                  color: AppColors.green,
+                  title: 'Yürüyüşü algıla',
+                  badge: 'YENİ',
+                  subtitle:
+                      'Kaydı başlatmayı unutursan birkaç dakika içinde bildirim '
+                      'gönderir. Konum kullanmaz.',
+                  value: state.walkDetection,
+                  onChanged: (v) => v
+                      ? enableWalkDetectionFlow(context)
+                      : disableWalkDetection(context),
+                ),
+                Divider(height: 1, color: t.colorScheme.outlineVariant),
+                SmartToggle(
+                  icon: Icons.motion_photos_paused_rounded,
+                  color: const Color(0xFFF5A524),
+                  title: 'Otomatik duraklat',
+                  subtitle:
+                      '20 sn hareketsiz kalınca süre ve kalori durur, '
+                      'yürüyünce kendiliğinden devam eder.',
+                  value: state.autoPause,
+                  onChanged: state.setAutoPause,
+                ),
+                Divider(height: 1, color: t.colorScheme.outlineVariant),
+                SmartToggle(
+                  icon: Icons.flag_circle_rounded,
+                  color: AppColors.uphill,
+                  title: 'Otomatik bitir',
+                  subtitle:
+                      '3 dk durursan "bitireyim mi?" diye sorar; cevap vermezsen '
+                      '10. dakikada yürüyüşü kaydeder.',
+                  value: state.autoFinish,
+                  onChanged: state.setAutoFinish,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
           const SectionTitle('Tema'),
           SegmentedButton<ThemeMode>(
             segments: const [

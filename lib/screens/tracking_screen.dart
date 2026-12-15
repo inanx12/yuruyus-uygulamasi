@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../services/native_bridge.dart';
 import '../services/walk_tracker.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -13,7 +16,19 @@ import '../widgets/route_map.dart';
 import 'summary_screen.dart';
 
 class TrackingScreen extends StatefulWidget {
-  const TrackingScreen({super.key});
+  const TrackingScreen({
+    super.key,
+    this.backfillSec = 0,
+    this.backfillSteps = 0,
+  });
+
+  /// Yürüyüş algılamadan gelindiyse: geriye dönük eklenecek süre ve adım.
+  final int backfillSec;
+  final int backfillSteps;
+
+  /// Şu an bir yürüyüş kaydediliyor mu? (Bildirimden ikinci kez
+  /// başlatılmasın diye.)
+  static bool isActive = false;
 
   @override
   State<TrackingScreen> createState() => _TrackingScreenState();
@@ -25,13 +40,58 @@ class _TrackingScreenState extends State<TrackingScreen> {
   bool _follow = true;
   bool _keepScreenOn = false;
   bool _mapReady = false;
+  bool _finishing = false;
+  StreamSubscription<NativeAction>? _actionSub;
 
   @override
   void initState() {
     super.initState();
-    _tracker = WalkTracker(AppScope.read(context).profile!);
+    TrackingScreen.isActive = true;
+    final state = AppScope.read(context);
+    _tracker =
+        WalkTracker(
+            state.profile!,
+            autoPauseEnabled: state.autoPause,
+            autoFinishEnabled: state.autoFinish,
+          )
+          ..onAutoPauseChanged = _onAutoPauseChanged
+          ..onStopSuggested = _onStopSuggested
+          ..onAutoFinish = () => _finish(auto: true);
     _tracker.addListener(_onUpdate);
-    _tracker.start();
+    _tracker.start(
+      backfillSec: widget.backfillSec,
+      backfillSteps: widget.backfillSteps,
+    );
+    NativeBridge.instance.setTracking(true);
+    _actionSub = NativeBridge.instance.actions.listen((a) {
+      switch (a.type) {
+        case NativeActionType.finish:
+          _finish(auto: true);
+        case NativeActionType.keepGoing:
+          _tracker.dismissStopSuggestion();
+        default:
+          break;
+      }
+    });
+  }
+
+  bool get _inForeground =>
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+
+  void _onAutoPauseChanged(bool paused) {
+    HapticFeedback.mediumImpact();
+  }
+
+  void _onStopSuggested() {
+    HapticFeedback.heavyImpact();
+    // Uygulama açıksa ekrandaki kart yeterli; arka plandaysa bildirim.
+    if (!_inForeground) NativeBridge.instance.showStopPrompt();
+  }
+
+  void _keepGoing() {
+    HapticFeedback.selectionClick();
+    _tracker.dismissStopSuggestion();
+    NativeBridge.instance.cancelStopPrompt();
   }
 
   void _onUpdate() {
@@ -48,17 +108,29 @@ class _TrackingScreenState extends State<TrackingScreen> {
 
   @override
   void dispose() {
+    TrackingScreen.isActive = false;
+    _actionSub?.cancel();
+    NativeBridge.instance.setTracking(false);
     _tracker.removeListener(_onUpdate);
     _tracker.dispose();
     WakelockPlus.disable();
     super.dispose();
   }
 
-  Future<void> _finish() async {
+  Future<void> _finish({bool auto = false}) async {
+    if (_finishing || !mounted) return;
+    _finishing = true;
     HapticFeedback.heavyImpact();
+    NativeBridge.instance.cancelStopPrompt();
     final nav = Navigator.of(context);
     final state = AppScope.read(context);
-    if (_tracker.distanceM < 20) {
+    if (auto && _tracker.distanceM < 20) {
+      // Otomatik bitişte kısa kayıt sessizce atılır.
+      _tracker.finish();
+      nav.pop();
+      return;
+    }
+    if (!auto && _tracker.distanceM < 20) {
       final keep = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
@@ -77,7 +149,10 @@ class _TrackingScreenState extends State<TrackingScreen> {
           ],
         ),
       );
-      if (keep == null) return;
+      if (keep == null) {
+        _finishing = false;
+        return;
+      }
       if (!keep) {
         _tracker.finish();
         nav.pop();
@@ -112,7 +187,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
             onPressed: () => Navigator.pop(c, 'finish'),
-            child: const Text('Bitir ve kaydet'),
+            child: const FittedBox(child: Text('Bitir ve kaydet')),
           ),
         ],
       ),
@@ -252,7 +327,34 @@ class _TrackingScreenState extends State<TrackingScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          GradeBadge(grade: tr.grade),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 300),
+                            child: tr.stopSuggested
+                                ? _StopSuggestionCard(
+                                    key: const ValueKey('stop'),
+                                    secondsLeft: tr.secondsUntilAutoFinish,
+                                    onFinish: () => _finish(),
+                                    onKeepGoing: _keepGoing,
+                                  )
+                                : tr.status == TrackerStatus.paused
+                                ? const _StatusPill(
+                                    key: ValueKey('paused'),
+                                    icon: Icons.pause_circle_filled_rounded,
+                                    text: 'Duraklatıldı',
+                                    color: AppColors.time,
+                                  )
+                                : tr.autoPaused
+                                ? const _StatusPill(
+                                    key: ValueKey('auto'),
+                                    icon: Icons.motion_photos_paused_rounded,
+                                    text: 'Otomatik duraklatıldı · yürüyünce devam eder',
+                                    color: Color(0xFFF5A524),
+                                  )
+                                : GradeBadge(
+                                    key: const ValueKey('grade'),
+                                    grade: tr.grade,
+                                  ),
+                          ),
                           const SizedBox(height: 8),
                           // Büyük hız göstergesi
                           Row(
@@ -288,6 +390,13 @@ class _TrackingScreenState extends State<TrackingScreen> {
                               color: t.colorScheme.onSurfaceVariant,
                             ),
                           ),
+                          if (tr.backfilledSec > 0) ...[
+                            const SizedBox(height: 8),
+                            _BackfillChip(
+                              seconds: tr.backfilledSec,
+                              steps: tr.backfilledSteps,
+                            ),
+                          ],
                           const SizedBox(height: 16),
                           Row(
                             children: [
@@ -615,6 +724,165 @@ class _GpsChip extends StatelessWidget {
             const SizedBox(width: 6),
             const Icon(Icons.speed_rounded, size: 14),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Durum hapı: "Otomatik duraklatıldı" vb.
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({
+    super.key,
+    required this.icon,
+    required this.text,
+    required this.color,
+  });
+  final IconData icon;
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(40),
+        border: Border.all(color: color.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: color, size: 18),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              text,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: color, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Durdun gibi görünüyor" kartı: Bitir / Devam ediyorum.
+class _StopSuggestionCard extends StatelessWidget {
+  const _StopSuggestionCard({
+    super.key,
+    required this.secondsLeft,
+    required this.onFinish,
+    required this.onKeepGoing,
+  });
+  final int secondsLeft;
+  final VoidCallback onFinish;
+  final VoidCallback onKeepGoing;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    const amber = Color(0xFFF5A524);
+    final m = secondsLeft ~/ 60, s = secondsLeft % 60;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      decoration: BoxDecoration(
+        color: amber.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: amber.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.hourglass_bottom_rounded, color: amber),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Durdun gibi görünüyor',
+                  style: t.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Cevap vermezsen $m:${s.toString().padLeft(2, '0')} sonra '
+            'yürüyüşü kendim kaydedeceğim.',
+            style: t.textTheme.bodySmall?.copyWith(
+              color: t.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: onKeepGoing,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(44),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const FittedBox(child: Text('Devam ediyorum')),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  onPressed: onFinish,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(44),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const FittedBox(child: Text('Bitir ve kaydet')),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "✓ Algılanan ilk 3 dk eklendi" bilgisi.
+class _BackfillChip extends StatelessWidget {
+  const _BackfillChip({required this.seconds, required this.steps});
+  final int seconds;
+  final int steps;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: t.colorScheme.primary.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(40),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.history_rounded, size: 15, color: t.colorScheme.primary),
+          const SizedBox(width: 5),
+          Text(
+            'Algılanan ilk ${formatDurationShort(seconds)} · $steps adım eklendi',
+            style: t.textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: t.colorScheme.primary,
+            ),
+          ),
         ],
       ),
     );
