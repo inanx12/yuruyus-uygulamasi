@@ -46,7 +46,9 @@ Future<void> restoreBackupFlow(BuildContext context) async {
   final bytes = await ch.open();
   if (!context.mounted) return;
   if (bytes == null) {
-    if (ch.lastError != null) _snack(context, 'Dosya açılamadı: ${ch.lastError}');
+    if (ch.lastError != null) {
+      _snack(context, 'Dosya açılamadı: ${ch.lastError}');
+    }
     return;
   }
   final BackupData data;
@@ -138,27 +140,26 @@ class _RestorePreview extends StatelessWidget {
         : '${df.format(w.last.startedAt)} – ${df.format(w.first.startedAt)}';
     final km = data.totalKm.toStringAsFixed(1).replaceAll('.', ',');
 
-    Widget stat(IconData icon, Color c, String value, String label) =>
-        Expanded(
-          child: Column(
-            children: [
-              Icon(icon, color: c),
-              const SizedBox(height: 4),
-              Text(
-                value,
-                style: t.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              Text(
-                label,
-                style: t.textTheme.labelSmall?.copyWith(
-                  color: t.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+    Widget stat(IconData icon, Color c, String value, String label) => Expanded(
+      child: Column(
+        children: [
+          Icon(icon, color: c),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: t.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w900,
+            ),
           ),
-        );
+          Text(
+            label,
+            style: t.textTheme.labelSmall?.copyWith(
+              color: t.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
 
     Widget option({
       required IconData icon,
@@ -349,8 +350,7 @@ class BackupCard extends StatelessWidget {
     final s = AppScope.of(context);
     final last = s.lastBackupAt;
     final auto = s.autoBackupUri != null;
-    final stale =
-        last == null || DateTime.now().difference(last).inDays >= 14;
+    final stale = last == null || DateTime.now().difference(last).inDays >= 14;
 
     return Card(
       clipBehavior: Clip.antiAlias,

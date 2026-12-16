@@ -8,6 +8,7 @@ import '../models/walk.dart';
 import '../services/backup.dart';
 import '../services/health_connect.dart';
 import '../services/native_bridge.dart';
+import '../services/reminders.dart';
 import '../services/streak.dart';
 import '../services/storage.dart';
 
@@ -42,10 +43,13 @@ class AppState extends ChangeNotifier {
   StreakGoalType goalType = StreakGoalType.either;
   int dailyStepGoal = 8000;
 
-  /// Akşam hatırlatması (varsayılan kapalı).
-  bool streakReminder = false;
-  int reminderHour = 20;
-  int reminderMinute = 0;
+  // ---- Hatırlatmalar ----
+  /// Yürüyüş hatırlatmaları (varsayılan kapalı).
+  bool remindersOn = false;
+
+  /// En fazla [maxReminders] saat.
+  List<ReminderSlot> reminders = const [ReminderSlot(hour: 19, minute: 0)];
+  static const maxReminders = 3;
 
   StreakLedger ledger = StreakLedger();
 
@@ -153,9 +157,27 @@ class AppState extends ChangeNotifier {
       orElse: () => StreakGoalType.either,
     );
     dailyStepGoal = await _storage.loadInt('dailyStepGoal') ?? 8000;
-    streakReminder = await _storage.loadBool('streakReminder') ?? false;
-    reminderHour = await _storage.loadInt('reminderHour') ?? 20;
-    reminderMinute = await _storage.loadInt('reminderMinute') ?? 0;
+    // v1.0.7-1.0.8'deki tek "akşam hatırlatması" yeni yapıya taşınır.
+    remindersOn =
+        await _storage.loadBool('remindersOn') ??
+        await _storage.loadBool('streakReminder') ??
+        false;
+    final rawReminders = await _storage.loadString('reminders');
+    if (rawReminders != null) {
+      try {
+        reminders = ReminderSlot.listFromJson(jsonDecode(rawReminders));
+      } catch (_) {}
+    } else {
+      final h = await _storage.loadInt('reminderHour');
+      if (h != null) {
+        reminders = [
+          ReminderSlot(
+            hour: h,
+            minute: await _storage.loadInt('reminderMinute') ?? 0,
+          ),
+        ];
+      }
+    }
     final rawLedger = await _storage.loadString('streakLedger');
     if (rawLedger != null) {
       try {
@@ -235,7 +257,7 @@ class AppState extends ChangeNotifier {
       final event = ledger.evaluateToday(now, goal, todayProgress);
       if (event != null) {
         pendingCelebration = event;
-        unawaited(NativeBridge.instance.cancelStreakReminder());
+        unawaited(NativeBridge.instance.cancelReminder());
       }
       notifyListeners();
       await _storage.saveString('streakLedger', jsonEncode(ledger.toJson()));
@@ -251,17 +273,36 @@ class AppState extends ChangeNotifier {
     return streakEnabled ? e : null;
   }
 
-  Future<void> _syncReminder() => NativeBridge.instance.syncStreak({
-    'enabled': streakEnabled && streakReminder,
-    'hour': reminderHour,
-    'minute': reminderMinute,
-    'doneDate': todayDone ? StreakLedger.key(DateTime.now()) : null,
-    'streak': ledger.streak,
-    'shields': ledger.shields,
-    'remaining': remainingText,
-    'usesSteps': goal.usesSteps && stepsAvailable,
-    'goalSteps': dailyStepGoal,
-  });
+  /// Hatırlatıcıya güncel durumu iletir. Bildirim metni, bildirim anında bu
+  /// bilgiyle (ve mümkünse canlı adım sayısıyla) seçilir.
+  Future<void> _syncReminder() {
+    final now = DateTime.now();
+    final habits = WalkHabits.from(walks, now);
+    final p = todayProgress;
+    return NativeBridge.instance.syncReminders({
+      'enabled': remindersOn && reminders.isNotEmpty,
+      'slots': [for (final r in reminders) r.toJson()],
+      'name': (profile?.name ?? '').trim().split(RegExp(r'\s+')).first,
+      'streakOn': streakEnabled,
+      'streak': ledger.streak,
+      'shields': ledger.shields,
+      'towardShield': ledger.towardShield,
+      'doneDate': todayDone ? StreakLedger.key(now) : null,
+      'dataDate': StreakLedger.key(now),
+      'goalKm': goal.km,
+      'todayKm': p.km,
+      'usesKm': goal.usesDistance,
+      'usesSteps': goal.usesSteps,
+      'goalSteps': dailyStepGoal,
+      'todaySteps': p.steps ?? -1,
+      'lastWalkDate': habits.lastWalkDate == null
+          ? null
+          : StreakLedger.key(habits.lastWalkDate!),
+      'lastWalkEnd': habits.lastWalkEnd?.millisecondsSinceEpoch ?? 0,
+      'weekKm': habits.weekKm,
+      'avgKmh': habits.avgKmh,
+    });
+  }
 
   Future<void> setStreakEnabled(bool v) async {
     streakEnabled = v;
@@ -291,20 +332,43 @@ class AppState extends ChangeNotifier {
     await updateStreak();
   }
 
-  Future<void> setStreakReminder(bool v) async {
-    streakReminder = v;
+  Future<void> setRemindersOn(bool v) async {
+    remindersOn = v;
     notifyListeners();
-    await _storage.saveBool('streakReminder', v);
+    await _storage.saveBool('remindersOn', v);
     await _syncReminder();
   }
 
-  Future<void> setReminderTime(int hour, int minute) async {
-    reminderHour = hour;
-    reminderMinute = minute;
+  Future<void> _saveReminders(List<ReminderSlot> list) async {
+    reminders = List.unmodifiable(list);
     notifyListeners();
-    await _storage.saveInt('reminderHour', hour);
-    await _storage.saveInt('reminderMinute', minute);
+    await _storage.saveString(
+      'reminders',
+      jsonEncode([for (final r in reminders) r.toJson()]),
+    );
     await _syncReminder();
+  }
+
+  /// Yeni saat ekler; dolu saatlerle çakışmayan makul bir saat önerir.
+  Future<void> addReminder() async {
+    if (reminders.length >= maxReminders) return;
+    const candidates = [19, 12, 8, 21, 17, 10];
+    final used = reminders.map((r) => r.hour).toSet();
+    final h = candidates.firstWhere((c) => !used.contains(c), orElse: () => 18);
+    await _saveReminders([...reminders, ReminderSlot(hour: h, minute: 0)]);
+  }
+
+  Future<void> updateReminder(int i, ReminderSlot slot) async {
+    if (i < 0 || i >= reminders.length) return;
+    final list = List.of(reminders)..[i] = slot;
+    await _saveReminders(list);
+  }
+
+  Future<void> removeReminder(int i) async {
+    if (i < 0 || i >= reminders.length) return;
+    final list = List.of(reminders)..removeAt(i);
+    await _saveReminders(list);
+    if (list.isEmpty) await setRemindersOn(false);
   }
 
   Future<void> setProfile(UserProfile p) async {
@@ -380,13 +444,12 @@ class AppState extends ChangeNotifier {
       'streakEnabled': streakEnabled,
       'goalType': goalType.name,
       'dailyStepGoal': dailyStepGoal,
-      'reminderHour': reminderHour,
-      'reminderMinute': reminderMinute,
+      'reminders': [for (final r in reminders) r.toJson()],
     },
     featuresOn: {
       'walkDetection': walkDetection,
       'healthConnect': healthSync,
-      'streakReminder': streakReminder,
+      'reminders': remindersOn,
     },
     ledger: ledger,
     walks: walks,
@@ -460,8 +523,10 @@ class AppState extends ChangeNotifier {
           'yürüyüş algılama',
         if (d.featuresOn['healthConnect'] == true && !healthConnected)
           'Health Connect',
-        if (d.featuresOn['streakReminder'] == true && !streakReminder)
-          'akşam hatırlatması',
+        if ((d.featuresOn['reminders'] == true ||
+                d.featuresOn['streakReminder'] == true) &&
+            !remindersOn)
+          'hatırlatmalar',
       ],
     );
   }
@@ -495,8 +560,26 @@ class AppState extends ChangeNotifier {
     await b('detectionPromoDismissed', (v) => detectionPromoDismissed = v);
     await b('streakEnabled', (v) => streakEnabled = v);
     await i('dailyStepGoal', (v) => dailyStepGoal = v);
-    await i('reminderHour', (v) => reminderHour = v);
-    await i('reminderMinute', (v) => reminderMinute = v);
+    final slots = m['reminders'];
+    if (slots is List) {
+      reminders = ReminderSlot.listFromJson(slots);
+      await _storage.saveString(
+        'reminders',
+        jsonEncode([for (final r in reminders) r.toJson()]),
+      );
+    } else if (get<num>('reminderHour') != null) {
+      // v1.0.8 yedeği: tek akşam hatırlatması.
+      reminders = [
+        ReminderSlot(
+          hour: get<num>('reminderHour')!.toInt().clamp(0, 23),
+          minute: (get<num>('reminderMinute')?.toInt() ?? 0).clamp(0, 59),
+        ),
+      ];
+      await _storage.saveString(
+        'reminders',
+        jsonEncode([for (final r in reminders) r.toJson()]),
+      );
+    }
     final gt = get<String>('goalType');
     if (gt != null) {
       goalType = StreakGoalType.values.firstWhere(

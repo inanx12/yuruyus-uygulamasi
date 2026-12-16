@@ -135,19 +135,32 @@ class NativeBridge {
         : 'Hatırlatma gönderebilmem için bildirim izni gerekiyor.';
   }
 
-  /// Seri durumunu akşam hatırlatıcısına bildirir.
-  Future<void> syncStreak(Map<String, Object?> data) async {
+  /// Hatırlatmaların ayarını ve kullanıcının güncel durumunu Android'e
+  /// bildirir; metin bildirim anında bu bilgiyle seçilir.
+  Future<void> syncReminders(Map<String, Object?> data) async {
     if (!isSupported) return;
     try {
-      await _channel.invokeMethod<void>('syncStreak', data);
+      await _channel.invokeMethod<void>('syncReminders', data);
     } catch (_) {}
   }
 
-  Future<void> cancelStreakReminder() async {
+  /// Gösterilen hatırlatma bildirimini kaldırır (hedef tamamlandı).
+  Future<void> cancelReminder() async {
     if (!isSupported) return;
     try {
-      await _channel.invokeMethod<void>('cancelStreakReminder');
+      await _channel.invokeMethod<void>('cancelReminder');
     } catch (_) {}
+  }
+
+  /// Şu anki duruma göre örnek bir hatırlatma gösterir. Hedef bugün
+  /// tamamsa "done" döner.
+  Future<String?> testReminder() async {
+    if (!isSupported) return null;
+    try {
+      return await _channel.invokeMethod<String>('testReminder');
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<bool> enableDetection() async {

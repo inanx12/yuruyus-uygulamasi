@@ -53,7 +53,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
-  DateTime daysAgo(int n) => DateTime(today.year, today.month, today.day - n, 9);
+  DateTime daysAgo(int n) =>
+      DateTime(today.year, today.month, today.day - n, 9);
 
   group('BackupData', () {
     test('kaydedip geri okuyunca her şey aynı kalır', () {
@@ -198,7 +199,10 @@ void main() {
               'hcStatus' => 'available',
               'hcPermissions' => {'write': false, 'steps': false},
               'backupSave' || 'backupWriteFolder' => true,
-              'backupPickFolder' => {'uri': 'content://tree/1', 'name': 'Drive'},
+              'backupPickFolder' => {
+                'uri': 'content://tree/1',
+                'name': 'Drive',
+              },
               _ => null,
             };
           });
@@ -247,8 +251,8 @@ void main() {
       expect(s.autoPause, isFalse);
       expect(s.goalType, StreakGoalType.steps);
       expect(s.dailyStepGoal, 10000);
-      expect(s.reminderHour, 21);
-      expect(s.reminderMinute, 15);
+      // Eski (v1.0.8) yedekteki tek akşam saati yeni yapıya taşınır.
+      expect(s.reminders.single.time, '21:15');
       // İzin isteyen özellikler kendiliğinden açılmaz, kullanıcıya söylenir.
       expect(s.walkDetection, isFalse);
       expect(s.healthSync, isFalse);

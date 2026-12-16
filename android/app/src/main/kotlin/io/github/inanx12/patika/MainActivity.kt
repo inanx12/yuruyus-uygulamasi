@@ -107,12 +107,13 @@ class MainActivity : FlutterActivity() {
                 "hcStepsByDay" -> hc(result) {
                     HealthConnectBridge.stepsByDay(ctx, call.argument<Number>("from")!!.toLong())
                 }
-                "syncStreak" -> {
+                "syncReminders" -> {
                     @Suppress("UNCHECKED_CAST")
-                    StreakReminder.sync(ctx, call.arguments as Map<String, Any?>)
+                    Reminders.sync(ctx, call.arguments as Map<String, Any?>)
                     result.success(null)
                 }
-                "cancelStreakReminder" -> { Notifications.cancelStreakReminder(ctx); result.success(null) }
+                "cancelReminder" -> { Notifications.cancelReminder(ctx); result.success(null) }
+                "testReminder" -> hc(result) { Reminders.test(ctx) }
                 "hcOpenSettings" -> result.success(HealthConnectBridge.openSettings(this))
                 "hcOpenInstall" -> result.success(HealthConnectBridge.openInstall(this))
                 "backupSave" -> {
@@ -246,6 +247,7 @@ class MainActivity : FlutterActivity() {
         val detectedAt = intent.getLongExtra(Notifications.EXTRA_DETECTED_AT, 0)
         val startSteps = intent.getLongExtra(Notifications.EXTRA_START_STEPS, -1)
         Notifications.cancelDetected(applicationContext)
+        if (type == "start") Notifications.cancelReminder(applicationContext)
         if (type == "finish" || type == "continue") Notifications.cancelStopPrompt(applicationContext)
 
         fun deliver(steps: Long) {

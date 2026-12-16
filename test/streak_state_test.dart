@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patika/models/walk.dart';
+import 'package:patika/services/reminders.dart';
 import 'package:patika/services/storage.dart';
 import 'package:patika/services/streak.dart';
 import 'package:patika/state/app_state.dart';
@@ -130,21 +131,22 @@ void main() {
     final e = s.takeCelebration();
     expect(e?.streak, 1);
     expect(s.takeCelebration(), isNull); // bir kez
-    final sync = calls.lastWhere((c) => c.method == 'syncStreak');
+    final sync = calls.lastWhere((c) => c.method == 'syncReminders');
     expect(sync.arguments['doneDate'], StreakLedger.key(DateTime.now()));
-    expect(calls.any((c) => c.method == 'cancelStreakReminder'), isTrue);
+    expect(calls.any((c) => c.method == 'cancelReminder'), isTrue);
   });
 
   test('hatırlatma varsayılan kapalı; açılınca saatle iletilir', () async {
     final s = AppState(_MemStorage());
     await s.load();
-    expect(s.streakReminder, isFalse);
-    await s.setReminderTime(21, 30);
-    await s.setStreakReminder(true);
-    final sync = calls.lastWhere((c) => c.method == 'syncStreak');
+    expect(s.remindersOn, isFalse);
+    await s.updateReminder(0, const ReminderSlot(hour: 21, minute: 30));
+    await s.setRemindersOn(true);
+    final sync = calls.lastWhere((c) => c.method == 'syncReminders');
     expect(sync.arguments['enabled'], isTrue);
-    expect(sync.arguments['hour'], 21);
-    expect(sync.arguments['minute'], 30);
+    expect(sync.arguments['slots'], [
+      {'h': 21, 'm': 30, 'd': 0x7F},
+    ]);
   });
 
   test('seri kapatılınca hesaplama sürer, sadece gizlenir', () async {

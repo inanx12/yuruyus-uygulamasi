@@ -81,4 +81,7 @@ dependencies {
     implementation("androidx.documentfile:documentfile:1.0.1")
     // Health Connect (Samsung Health, Google Fit vb. ile veri paylaşımı)
     implementation("androidx.health.connect:connect-client:1.1.0")
+
+    // Hatırlatma metinleri ve zamanlaması için JVM birim testleri
+    testImplementation("junit:junit:4.13.2")
 }

@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../services/native_bridge.dart';
 import '../services/streak.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -529,41 +528,12 @@ class _ConfettiPainter extends CustomPainter {
 class StreakSettingsCard extends StatelessWidget {
   const StreakSettingsCard({super.key});
 
-  Future<void> _toggleReminder(BuildContext context, bool v) async {
-    final s = AppScope.read(context);
-    if (v) {
-      final err = await NativeBridge.instance.requestNotificationPermission();
-      if (err != null) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(err), behavior: SnackBarBehavior.floating),
-          );
-        }
-        return;
-      }
-    }
-    await s.setStreakReminder(v);
-  }
-
-  Future<void> _pickTime(BuildContext context) async {
-    final s = AppScope.read(context);
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: s.reminderHour, minute: s.reminderMinute),
-      helpText: 'Hatırlatma saati',
-    );
-    if (picked != null) await s.setReminderTime(picked.hour, picked.minute);
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final s = AppScope.of(context);
     final divider = Divider(height: 1, color: t.colorScheme.outlineVariant);
     final km = s.profile?.dailyGoalKm ?? 5;
-    final time =
-        '${s.reminderHour.toString().padLeft(2, '0')}:'
-        '${s.reminderMinute.toString().padLeft(2, '0')}';
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -675,29 +645,6 @@ class StreakSettingsCard extends StatelessWidget {
                 ],
               ),
             ),
-            divider,
-            SmartToggle(
-              icon: Icons.notifications_active_rounded,
-              color: const Color(0xFFA78BFA),
-              title: 'Akşam hatırlatması',
-              subtitle:
-                  'Hedefin tamamlanmadıysa saat $time\'da haber veririm. '
-                  'Tamamladıysan hiç rahatsız etmem.',
-              value: s.streakReminder,
-              onChanged: (v) => _toggleReminder(context, v),
-            ),
-            if (s.streakReminder)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _pickTime(context),
-                    icon: const Icon(Icons.schedule_rounded, size: 18),
-                    label: Text('Saat: $time'),
-                  ),
-                ),
-              ),
           ],
         ],
       ),

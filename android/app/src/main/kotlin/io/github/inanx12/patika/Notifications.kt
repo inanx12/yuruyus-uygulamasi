@@ -37,8 +37,8 @@ object Notifications {
             },
         )
         nm.createNotificationChannel(
-            NotificationChannel(CH_STREAK, "Seri hatırlatması", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Akşam, günlük hedefin tamamlanmadıysa hatırlatır"
+            NotificationChannel(CH_STREAK, "Yürüyüş hatırlatmaları", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Seçtiğin saatlerde, hedefin tamamlanmadıysa yürüyüşe davet eder"
             },
         )
     }
@@ -117,28 +117,22 @@ object Notifications {
         post(ctx, ID_STOP, b)
     }
 
-    fun showStreakReminder(ctx: Context, streak: Int, shields: Int, remaining: String?) {
+    fun showReminder(ctx: Context, title: String, body: String) {
         ensureChannels(ctx)
-        val title = if (streak > 0) "🔥 $streak günlük serin tehlikede" else "Bugün yeni bir seri başlat 🔥"
-        val left = if (remaining.isNullOrBlank()) "Bugünkü hedefin henüz tamamlanmadı." else "Hedefe $remaining kaldı."
-        val tail = when {
-            streak > 0 && shields > 0 -> " Kalkanın var ama boşa harcama 😉"
-            streak > 0 -> " Kısa bir yürüyüş zinciri korur!"
-            else -> " Kısa bir yürüyüş yeter!"
-        }
         val b = NotificationCompat.Builder(ctx, CH_STREAK)
             .setSmallIcon(R.drawable.ic_stat_walk)
             .setColor(BRAND)
             .setContentTitle(title)
-            .setContentText(left + tail)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(left + tail))
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(activityIntent(ctx, "open", 51))
+            .addAction(0, "▶ Yürüyüşe başla", activityIntent(ctx, "start", 52))
         post(ctx, ID_STREAK, b)
     }
 
-    fun cancelStreakReminder(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_STREAK)
+    fun cancelReminder(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_STREAK)
 
     fun cancelStopPrompt(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_STOP)
 }
