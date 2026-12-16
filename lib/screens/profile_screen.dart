@@ -4,6 +4,7 @@ import '../services/calorie_calculator.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../utils/format.dart';
+import '../widgets/backup_ui.dart';
 import '../widgets/common.dart';
 import '../widgets/detection_ui.dart';
 import '../widgets/health_ui.dart';
@@ -180,6 +181,9 @@ class ProfileScreen extends StatelessWidget {
             const SizedBox(height: 20),
             const SectionTitle('Bağlantılar'),
             const HealthConnectCard(),
+            const SizedBox(height: 20),
+            const SectionTitle('Yedekleme'),
+            const BackupCard(),
           ],
           const SizedBox(height: 20),
           const SectionTitle('Tema'),

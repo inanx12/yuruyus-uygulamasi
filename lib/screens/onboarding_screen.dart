@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/user_profile.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/backup_ui.dart';
 
 /// İlk açılış: kalori hesabı için gereken bilgileri toplar.
 class OnboardingScreen extends StatelessWidget {
@@ -47,6 +48,10 @@ class OnboardingScreen extends StatelessWidget {
                 color: t.colorScheme.onSurfaceVariant,
               ),
             ),
+            if (Theme.of(context).platform == TargetPlatform.android) ...[
+              const SizedBox(height: 20),
+              const RestoreOnboardingTile(),
+            ],
             const SizedBox(height: 28),
             ProfileForm(
               submitLabel: 'Hadi başlayalım',

@@ -32,7 +32,8 @@
 | 🧠 **Yürüyüş algılama** | Başlatmayı unutursan ~3 dk içinde *"Yürüyüşe çıktın gibi görünüyor"* bildirimi. **Konum kullanmaz** (Google Activity Recognition + adım sayacı). "Başlat"a bastığında kaçırdığın dakikalar ve adımlar da eklenir |
 | ⏸️ **Otomatik duraklat / bitir** | 20 sn durunca süre durur, yürüyünce devam eder. 3 dk durunca "bitireyim mi?" diye sorar, cevap yoksa 10. dk'da kaydeder |
 | ❤️ **Health Connect** | Yürüyüşler (süre, mesafe, kalori, tırmanış, rota) **Samsung Health, Google Fit** ve diğer uygulamalara aktarılır; telefonun/saatin saydığı **günlük adım** ana sayfada görünür. Profil › Bağlantılar'dan açılır |
-| 🔥 **Seri** | Günlük hedefini (km, adım ya da hangisi önce) tamamladıkça zincir uzar; hedefi geçtiğin an kutlama. **🛡️ Seri kalkanı:** 7 gün üst üste = 1 kalkan (en fazla 3), kaçırılan günü otomatik kurtarır. İsteğe bağlı akşam hatırlatması. Kapatılabilir; kapatınca ilerleme silinmez |
+| 🔥 **Seri** | Günlük hedefini (km, adım ya da biri yeter) tamamladıkça zincir uzar; hedefi geçtiğin an kutlama. **🛡️ Seri kalkanı:** 7 gün üst üste = 1 kalkan (en fazla 3), kaçırılan günü otomatik kurtarır. İsteğe bağlı akşam hatırlatması. Kapatılabilir; kapatınca ilerleme silinmez |
+| 💾 **Yedekle / geri yükle** | Tüm yürüyüşler, profil, ayarlar ve seri tek bir okunabilir **.json** dosyasına (Drive'a, bilgisayara…). Geri yüklerken **birleştir** (kopya oluşmaz) ya da **değiştir**. İsteğe bağlı **otomatik yedek**: her yürüyüşten sonra seçtiğin klasöre yazar, uygulama silinse bile kalır. Ayrıca Android'in Google yedeğine dahil. Profil › Yedekleme |
 | 🏆 **Motivasyon** | Günlük hedef halkası, 🔥 gün serisi, son 7 gün grafiği, rekorlar, "≈ 1 simit yaktın 🥯" karşılıkları |
 | 🌗 **Tema** | Açık, koyu ve sistem teması |
 | 🔒 **Gizlilik** | Hesap yok, sunucu yok. Tüm veriler sadece telefonunda (uygulama içinde Profil › Gizlilik) |

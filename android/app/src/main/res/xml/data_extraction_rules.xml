@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: Google yedeği ve telefondan telefona aktarım.
+     Algılama durumu ("şu an yürüyüş kaydediliyor" vb.) ve WorkManager
+     veritabanı bilerek dışarıda: yeni telefonda eski planlı işler ya da
+     yanlış "takipte" bayrağı geri gelmesin. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="FlutterSharedPreferences.xml" />
+        <include domain="root" path="app_flutter/walks.json" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="FlutterSharedPreferences.xml" />
+        <include domain="root" path="app_flutter/walks.json" />
+    </device-transfer>
+</data-extraction-rules>

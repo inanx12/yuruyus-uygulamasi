@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
@@ -26,6 +27,26 @@ class MainActivity : FlutterActivity() {
 
     /** Health Connect izin ekranının sonucunu bekleyen çağrı. */
     private var permissionResult: MethodChannel.Result? = null
+
+    /** Dosya seçiciden dönüş bekleyen yedek işlemi. */
+    private var fileResult: MethodChannel.Result? = null
+    private var pendingBytes: ByteArray? = null
+
+    private fun startForFile(result: MethodChannel.Result, intent: Intent, req: Int) {
+        if (fileResult != null) {
+            result.error("busy", "dosya seçici zaten açık", null)
+            return
+        }
+        try {
+            fileResult = result
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, req)
+        } catch (e: Exception) {
+            fileResult = null
+            pendingBytes = null
+            result.error("file", e.message, null)
+        }
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -94,6 +115,27 @@ class MainActivity : FlutterActivity() {
                 "cancelStreakReminder" -> { Notifications.cancelStreakReminder(ctx); result.success(null) }
                 "hcOpenSettings" -> result.success(HealthConnectBridge.openSettings(this))
                 "hcOpenInstall" -> result.success(HealthConnectBridge.openInstall(this))
+                "backupSave" -> {
+                    pendingBytes = call.argument<ByteArray>("bytes")
+                    startForFile(result, BackupFiles.saveIntent(call.argument<String>("name")!!), BackupFiles.REQ_SAVE)
+                }
+                "backupOpen" -> startForFile(result, BackupFiles.openIntent(), BackupFiles.REQ_OPEN)
+                "backupPickFolder" -> startForFile(result, BackupFiles.folderIntent(), BackupFiles.REQ_FOLDER)
+                "backupWriteFolder" -> hc(result) {
+                    withContext(Dispatchers.IO) {
+                        BackupFiles.writeToFolder(
+                            ctx,
+                            call.argument<String>("uri")!!,
+                            call.argument<String>("name")!!,
+                            call.argument<ByteArray>("bytes")!!,
+                        )
+                    }
+                    true
+                }
+                "backupReleaseFolder" -> {
+                    BackupFiles.releaseFolder(ctx, call.argument<String>("uri")!!)
+                    result.success(null)
+                }
                 "takeLaunchAction" -> {
                     if (launchPreparing) {
                         waitingResult = result
@@ -149,6 +191,33 @@ class MainActivity : FlutterActivity() {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == HealthConnectBridge.REQUEST_CODE) deliverHealthPermissions()
+        if (requestCode in BackupFiles.REQ_SAVE..BackupFiles.REQ_FOLDER) {
+            onFileResult(requestCode, resultCode, data)
+        }
+    }
+
+    private fun onFileResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        val pending = fileResult ?: return
+        fileResult = null
+        val bytes = pendingBytes
+        pendingBytes = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            pending.success(null) // kullanıcı vazgeçti
+            return
+        }
+        hc(pending) {
+            withContext(Dispatchers.IO) {
+                when (requestCode) {
+                    BackupFiles.REQ_SAVE -> {
+                        BackupFiles.write(applicationContext, uri, bytes!!)
+                        true
+                    }
+                    BackupFiles.REQ_OPEN -> BackupFiles.read(applicationContext, uri)
+                    else -> BackupFiles.keepFolder(this@MainActivity, uri)
+                }
+            }
+        }
     }
 
     override fun onDestroy() {

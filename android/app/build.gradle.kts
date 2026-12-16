@@ -77,6 +77,8 @@ dependencies {
     // Algılamadan birkaç dakika sonra doğrulama işi
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("androidx.core:core-ktx:1.13.1")
+    // Otomatik yedek klasörüne yazma
+    implementation("androidx.documentfile:documentfile:1.0.1")
     // Health Connect (Samsung Health, Google Fit vb. ile veri paylaşımı)
     implementation("androidx.health.connect:connect-client:1.1.0")
 }

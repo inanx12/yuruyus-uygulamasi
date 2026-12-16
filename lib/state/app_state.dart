@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/user_profile.dart';
 import '../models/walk.dart';
+import '../services/backup.dart';
 import '../services/health_connect.dart';
 import '../services/native_bridge.dart';
 import '../services/streak.dart';
@@ -98,6 +99,17 @@ class AppState extends ChangeNotifier {
     return b.toString();
   }
 
+  // ---- Yedekleme ----
+  /// Otomatik yedek klasörü (Android SAF ağaç adresi) ve görünen adı.
+  String? autoBackupUri;
+  String? autoBackupFolder;
+  DateTime? lastBackupAt;
+
+  /// Son otomatik yedek denemesi başarısızsa nedeni.
+  String? autoBackupError;
+
+  static const autoBackupFileName = 'Patika-otomatik-yedek.json';
+
   // ---- Health Connect ----
   HcAvailability hcAvailability = HcAvailability.unavailable;
   HcPermissions hcPermissions = HcPermissions.none;
@@ -156,6 +168,13 @@ class AppState extends ChangeNotifier {
     } else {
       ledger = StreakLedger(settledThrough: _initialSettled());
     }
+    String? nonEmpty(String? v) => (v == null || v.isEmpty) ? null : v;
+    autoBackupUri = nonEmpty(await _storage.loadString('autoBackupUri'));
+    autoBackupFolder = nonEmpty(await _storage.loadString('autoBackupFolder'));
+    autoBackupError = nonEmpty(await _storage.loadString('autoBackupError'));
+    lastBackupAt = DateTime.tryParse(
+      await _storage.loadString('lastBackupAt') ?? '',
+    );
     healthSync = await _storage.loadBool('healthSync') ?? false;
     hcSynced = (await _storage.loadStringList('hcSynced') ?? const []).toSet();
     loaded = true;
@@ -333,6 +352,7 @@ class AppState extends ChangeNotifier {
     // Health Connect'e yazmayı beklemeden ekrana dönüyoruz.
     unawaited(_syncWalk(w));
     await updateStreak();
+    unawaited(runAutoBackup());
   }
 
   Future<void> deleteWalk(String id) async {
@@ -342,6 +362,205 @@ class AppState extends ChangeNotifier {
     if (hcSynced.remove(id)) {
       await _storage.saveStringList('hcSynced', hcSynced.toList());
       if (healthConnected) await HealthConnect.instance.deleteWalk(id);
+    }
+    unawaited(runAutoBackup());
+  }
+
+  // ---- Yedekleme ----
+
+  /// Şu anki verinin yedeği.
+  BackupData snapshot() => BackupData(
+    createdAt: DateTime.now(),
+    profile: profile,
+    settings: {
+      'themeMode': themeMode.name,
+      'autoPause': autoPause,
+      'autoFinish': autoFinish,
+      'detectionPromoDismissed': detectionPromoDismissed,
+      'streakEnabled': streakEnabled,
+      'goalType': goalType.name,
+      'dailyStepGoal': dailyStepGoal,
+      'reminderHour': reminderHour,
+      'reminderMinute': reminderMinute,
+    },
+    featuresOn: {
+      'walkDetection': walkDetection,
+      'healthConnect': healthSync,
+      'streakReminder': streakReminder,
+    },
+    ledger: ledger,
+    walks: walks,
+  );
+
+  Future<void> _markBackedUp() async {
+    lastBackupAt = DateTime.now();
+    notifyListeners();
+    await _storage.saveString('lastBackupAt', lastBackupAt!.toIso8601String());
+  }
+
+  /// Yedek dosyası oluşturur; konumu kullanıcı seçer.
+  /// true = kaydedildi, false = hata, null = vazgeçildi.
+  Future<bool?> exportBackup() async {
+    final bytes = await encodeBackup(snapshot());
+    final name = 'Patika-yedek-${StreakLedger.key(DateTime.now())}.json';
+    final ch = BackupChannel.instance;
+    final ok = await ch.save(name, bytes);
+    if (ok == true) {
+      await _markBackedUp();
+      return true;
+    }
+    return ch.lastError == null ? null : false;
+  }
+
+  /// Yedeği uygular.
+  ///
+  /// [replace] false (birleştir): mevcut her şey kalır, yedekteki eksik
+  /// yürüyüşler eklenir, daha uzun seri korunur.
+  /// [replace] true: profil, ayarlar, yürüyüşler ve seri yedektekiyle değişir.
+  Future<RestoreResult> restoreBackup(
+    BackupData d, {
+    required bool replace,
+  }) async {
+    final int added;
+    if (replace) {
+      added = d.walks.length;
+      walks = List.of(d.walks)
+        ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+      if (d.profile != null) {
+        profile = d.profile;
+        await _storage.saveProfile(d.profile!);
+      }
+      await _applySettings(d.settings);
+      ledger = d.ledger ?? StreakLedger(settledThrough: _initialSettled());
+      final ids = walks.map((w) => w.id).toSet();
+      hcSynced = hcSynced.where(ids.contains).toSet();
+    } else {
+      final m = mergeWalks(walks, d.walks);
+      added = m.added;
+      walks = m.walks;
+      if (profile == null && d.profile != null) {
+        profile = d.profile;
+        await _storage.saveProfile(d.profile!);
+      }
+      ledger = pickLedger(ledger, d.ledger);
+    }
+    notifyListeners();
+    await _storage.saveWalks(walks);
+    await _storage.saveStringList('hcSynced', hcSynced.toList());
+    await _storage.saveString('streakLedger', jsonEncode(ledger.toJson()));
+    // Yedekten bu yana geçen günleri kapat; Health Connect bağlıysa yeni
+    // yürüyüşleri oraya da yaz (clientRecordId sayesinde kopya olmaz).
+    await refreshHealth();
+    unawaited(runAutoBackup());
+    return RestoreResult(
+      added: added,
+      total: walks.length,
+      reEnable: [
+        if (d.featuresOn['walkDetection'] == true && !walkDetection)
+          'yürüyüş algılama',
+        if (d.featuresOn['healthConnect'] == true && !healthConnected)
+          'Health Connect',
+        if (d.featuresOn['streakReminder'] == true && !streakReminder)
+          'akşam hatırlatması',
+      ],
+    );
+  }
+
+  Future<void> _applySettings(Map<String, Object?> m) async {
+    T? get<T>(String k) => m[k] is T ? m[k] as T : null;
+    final theme = get<String>('themeMode');
+    if (theme != null) {
+      themeMode = ThemeMode.values.firstWhere(
+        (t) => t.name == theme,
+        orElse: () => themeMode,
+      );
+      await _storage.saveThemeMode(themeMode.name);
+    }
+    Future<void> b(String k, void Function(bool) set) async {
+      final v = get<bool>(k);
+      if (v == null) return;
+      set(v);
+      await _storage.saveBool(k, v);
+    }
+
+    Future<void> i(String k, void Function(int) set) async {
+      final v = get<num>(k)?.toInt();
+      if (v == null) return;
+      set(v);
+      await _storage.saveInt(k, v);
+    }
+
+    await b('autoPause', (v) => autoPause = v);
+    await b('autoFinish', (v) => autoFinish = v);
+    await b('detectionPromoDismissed', (v) => detectionPromoDismissed = v);
+    await b('streakEnabled', (v) => streakEnabled = v);
+    await i('dailyStepGoal', (v) => dailyStepGoal = v);
+    await i('reminderHour', (v) => reminderHour = v);
+    await i('reminderMinute', (v) => reminderMinute = v);
+    final gt = get<String>('goalType');
+    if (gt != null) {
+      goalType = StreakGoalType.values.firstWhere(
+        (t) => t.name == gt,
+        orElse: () => goalType,
+      );
+      await _storage.saveString('goalType', goalType.name);
+    }
+  }
+
+  /// Otomatik yedek klasörünü seçtirir ve ilk yedeği hemen yazar.
+  /// true = açıldı, null = vazgeçildi, false = hata ([autoBackupError]).
+  Future<bool?> enableAutoBackup() async {
+    final ch = BackupChannel.instance;
+    final folder = await ch.pickFolder();
+    if (folder == null) {
+      autoBackupError = ch.lastError;
+      notifyListeners();
+      return ch.lastError == null ? null : false;
+    }
+    final old = autoBackupUri;
+    if (old != null && old != folder.uri) await ch.releaseFolder(old);
+    autoBackupUri = folder.uri;
+    autoBackupFolder = folder.name;
+    await _storage.saveString('autoBackupUri', folder.uri);
+    await _storage.saveString('autoBackupFolder', folder.name);
+    return runAutoBackup();
+  }
+
+  Future<void> disableAutoBackup() async {
+    final uri = autoBackupUri;
+    if (uri != null) await BackupChannel.instance.releaseFolder(uri);
+    autoBackupUri = null;
+    autoBackupFolder = null;
+    autoBackupError = null;
+    notifyListeners();
+    await _storage.saveString('autoBackupUri', '');
+    await _storage.saveString('autoBackupFolder', '');
+    await _storage.saveString('autoBackupError', '');
+  }
+
+  bool _autoBackingUp = false;
+
+  /// Klasör seçildiyse güncel yedeği oraya yazar (her yürüyüşten sonra).
+  Future<bool> runAutoBackup() async {
+    final uri = autoBackupUri;
+    if (uri == null || uri.isEmpty || _autoBackingUp) return false;
+    _autoBackingUp = true;
+    try {
+      final bytes = await encodeBackup(snapshot());
+      final ch = BackupChannel.instance;
+      final ok = await ch.writeToFolder(uri, autoBackupFileName, bytes);
+      autoBackupError = ok
+          ? null
+          : (ch.lastError ?? 'Yedek klasörüne yazılamadı');
+      await _storage.saveString('autoBackupError', autoBackupError ?? '');
+      if (ok) {
+        await _markBackedUp();
+      } else {
+        notifyListeners();
+      }
+      return ok;
+    } finally {
+      _autoBackingUp = false;
     }
   }
 
@@ -481,4 +700,20 @@ class AppScope extends InheritedNotifier<AppState> {
 
   static AppState read(BuildContext context) =>
       context.getInheritedWidgetOfExactType<AppScope>()!.notifier!;
+}
+
+/// Geri yükleme sonucu.
+class RestoreResult {
+  const RestoreResult({
+    required this.added,
+    required this.total,
+    required this.reEnable,
+  });
+
+  /// Eklenen (birleştirmede) ya da yüklenen yürüyüş sayısı.
+  final int added;
+  final int total;
+
+  /// Yedekte açık olan ama izin gerektirdiği için yeniden açılması gerekenler.
+  final List<String> reEnable;
 }

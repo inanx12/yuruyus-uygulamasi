@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 ve öncesi: Google otomatik yedeğine girenler. -->
+<full-backup-content>
+    <!-- Profil, ayarlar, seri (Flutter SharedPreferences) -->
+    <include domain="sharedpref" path="FlutterSharedPreferences.xml" />
+    <!-- Yürüyüşler (app_flutter/walks.json) -->
+    <include domain="root" path="app_flutter/walks.json" />
+</full-backup-content>
