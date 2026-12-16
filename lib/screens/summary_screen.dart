@@ -8,6 +8,7 @@ import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/health_ui.dart';
 import '../widgets/route_map.dart';
+import '../widgets/streak_ui.dart';
 
 class SummaryScreen extends StatelessWidget {
   const SummaryScreen({
@@ -65,6 +66,7 @@ class SummaryScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
         children: [
+          if (justFinished) const _CelebrateOnce(),
           Row(
             children: [
               Expanded(
@@ -256,4 +258,25 @@ class SummaryScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Özet ekranı açılınca, bu yürüyüşle günlük hedef tamamlandıysa kutlar.
+class _CelebrateOnce extends StatefulWidget {
+  const _CelebrateOnce();
+
+  @override
+  State<_CelebrateOnce> createState() => _CelebrateOnceState();
+}
+
+class _CelebrateOnceState extends State<_CelebrateOnce> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) maybeCelebrate(context);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

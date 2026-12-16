@@ -49,6 +49,26 @@ class Storage {
     await prefs.setBool(key, value);
   }
 
+  Future<String?> loadString(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(key);
+  }
+
+  Future<void> saveString(String key, String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(key, value);
+  }
+
+  Future<int?> loadInt(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(key);
+  }
+
+  Future<void> saveInt(String key, int value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(key, value);
+  }
+
   Future<List<String>?> loadStringList(String key) async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getStringList(key);

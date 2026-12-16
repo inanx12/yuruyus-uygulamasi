@@ -6,6 +6,7 @@ import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/detection_ui.dart';
 import '../widgets/health_ui.dart';
+import '../widgets/streak_ui.dart';
 import 'history_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -50,7 +51,7 @@ class HomeScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              _StreakChip(streak: streak),
+              if (state.streakEnabled) _StreakChip(streak: streak),
             ],
           ),
           const SizedBox(height: 20),
@@ -130,6 +131,11 @@ class HomeScreen extends StatelessWidget {
           // ---- Başla butonu ----
           _StartButton(onTap: () => launchTracking(context)),
           const SizedBox(height: 16),
+
+          if (state.streakEnabled) ...[
+            const StreakCard(),
+            const SizedBox(height: 16),
+          ],
 
           if (state.healthConnected && state.todaySteps != null) ...[
             StepsTodayCard(steps: state.todaySteps!),

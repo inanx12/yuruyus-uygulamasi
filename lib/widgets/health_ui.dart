@@ -11,10 +11,6 @@ import 'detection_ui.dart';
 /// Health Connect'in tanınan rengi (mavi-mor).
 const hcColor = Color(0xFF4F7CFF);
 
-/// Günlük adım hedefi. 10.000 bir pazarlama sayısı; araştırmalar sağlık
-/// faydasının büyük kısmının 7-8 bin civarında oluştuğunu gösteriyor.
-const dailyStepGoal = 8000;
-
 final _stepFmt = NumberFormat.decimalPattern('tr_TR');
 
 void _snack(
@@ -464,6 +460,9 @@ class StepsTodayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
+    // Varsayılan 8.000: 10.000 bir pazarlama sayısı; araştırmalar sağlık
+    // faydasının büyük kısmının 7-8 bin civarında oluştuğunu gösteriyor.
+    final dailyStepGoal = AppScope.of(context).dailyStepGoal;
     final progress = (steps / dailyStepGoal).clamp(0.0, 1.0);
     final done = steps >= dailyStepGoal;
     return Card(

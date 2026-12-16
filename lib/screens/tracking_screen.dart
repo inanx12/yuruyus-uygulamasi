@@ -43,11 +43,22 @@ class _TrackingScreenState extends State<TrackingScreen> {
   bool _finishing = false;
   StreamSubscription<NativeAction>? _actionSub;
 
+  /// Bu yürüyüşte günlük mesafe hedefi geçildi mi (kutlama bir kez).
+  late bool _goalCelebrated;
+  bool _showGoalBanner = false;
+  Timer? _goalTimer;
+  late final double _kmBefore;
+  late final double _goalKm;
+
   @override
   void initState() {
     super.initState();
     TrackingScreen.isActive = true;
     final state = AppScope.read(context);
+    _kmBefore = state.distanceOn(DateTime.now()) / 1000;
+    _goalKm = state.goal.km;
+    _goalCelebrated =
+        !state.streakEnabled || state.todayDone || !state.goal.usesDistance;
     _tracker =
         WalkTracker(
             state.profile!,
@@ -95,6 +106,20 @@ class _TrackingScreenState extends State<TrackingScreen> {
   }
 
   void _onUpdate() {
+    // Günlük hedef bu yürüyüşte geçildi: anında kutla (kayıt, yürüyüş
+    // kaydedilince yapılır; büyük kutlama özet ekranında).
+    if (!_goalCelebrated && _kmBefore + _tracker.distanceM / 1000 >= _goalKm) {
+      _goalCelebrated = true;
+      HapticFeedback.heavyImpact();
+      Future.delayed(
+        const Duration(milliseconds: 180),
+        HapticFeedback.heavyImpact,
+      );
+      setState(() => _showGoalBanner = true);
+      _goalTimer = Timer(const Duration(seconds: 8), () {
+        if (mounted) setState(() => _showGoalBanner = false);
+      });
+    }
     final lat = _tracker.lastLat, lng = _tracker.lastLng;
     if (_follow && lat != null && lng != null) {
       try {
@@ -109,6 +134,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
   @override
   void dispose() {
     TrackingScreen.isActive = false;
+    _goalTimer?.cancel();
     _actionSub?.cancel();
     NativeBridge.instance.setTracking(false);
     _tracker.removeListener(_onUpdate);
@@ -335,6 +361,15 @@ class _TrackingScreenState extends State<TrackingScreen> {
                                     secondsLeft: tr.secondsUntilAutoFinish,
                                     onFinish: () => _finish(),
                                     onKeepGoing: _keepGoing,
+                                  )
+                                : _showGoalBanner
+                                ? _StatusPill(
+                                    key: const ValueKey('goal'),
+                                    icon: Icons.local_fire_department_rounded,
+                                    text:
+                                        'Günlük hedef tamam! Seri '
+                                        '${AppScope.read(context).streak + 1} gün 🔥',
+                                    color: AppColors.kcal,
                                   )
                                 : tr.status == TrackerStatus.paused
                                 ? const _StatusPill(

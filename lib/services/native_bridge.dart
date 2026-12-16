@@ -124,6 +124,32 @@ class NativeBridge {
     return null;
   }
 
+  /// Bildirim izni (Android 13+). Verilmezse hata mesajı döner.
+  Future<String?> requestNotificationPermission() async {
+    if (!isSupported) return null;
+    final s = await Permission.notification.request();
+    if (s.isGranted) return null;
+    return s.isPermanentlyDenied
+        ? 'Bildirim izni kapalı. Ayarlar > Uygulamalar > Patika > Bildirimler '
+              'kısmından açabilirsin.'
+        : 'Hatırlatma gönderebilmem için bildirim izni gerekiyor.';
+  }
+
+  /// Seri durumunu akşam hatırlatıcısına bildirir.
+  Future<void> syncStreak(Map<String, Object?> data) async {
+    if (!isSupported) return;
+    try {
+      await _channel.invokeMethod<void>('syncStreak', data);
+    } catch (_) {}
+  }
+
+  Future<void> cancelStreakReminder() async {
+    if (!isSupported) return;
+    try {
+      await _channel.invokeMethod<void>('cancelStreakReminder');
+    } catch (_) {}
+  }
+
   Future<bool> enableDetection() async {
     if (!isSupported) return false;
     try {

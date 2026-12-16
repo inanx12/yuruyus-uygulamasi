@@ -35,6 +35,7 @@ check_ctor androidx.work.impl.WorkDatabase_Impl ""
 check_ctor androidx.work.OverwritingInputMerger ""
 check_ctor io.github.inanx12.patika.WalkCheckWorker "Landroid/content/Context;Landroidx/work/WorkerParameters;"
 check_ctor io.github.inanx12.patika.PatikaApplication ""
+check_ctor io.github.inanx12.patika.StreakReminderWorker "Landroid/content/Context;Landroidx/work/WorkerParameters;"
 
 # 3) Health Connect: istemci ve köprü sınıfları duruyor, manifest girdileri tam.
 for c in androidx.health.connect.client.HealthConnectClient \

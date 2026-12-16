@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../services/native_bridge.dart';
 import '../state/app_state.dart';
 import '../widgets/detection_ui.dart';
+import '../widgets/streak_ui.dart';
 
 import 'privacy_screen.dart';
 
@@ -22,6 +23,29 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _index = 0;
   StreamSubscription<NativeAction>? _sub;
+  AppState? _state;
+
+  /// Hedef (ör. adımla) uygulama açıkken tamamlandıysa ana sayfada kutla.
+  /// Yürüyüş sonrası kutlamayı özet ekranı yapar; o sırada bu sayfa
+  /// en üstte olmadığı için burada gösterilmez.
+  void _onState() {
+    final s = _state;
+    if (s == null || s.pendingCelebration == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      maybeCelebrate(context);
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final s = AppScope.read(context);
+    if (!identical(s, _state)) {
+      _state?.removeListener(_onState);
+      _state = s..addListener(_onState);
+    }
+  }
 
   @override
   void initState() {
@@ -66,6 +90,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _state?.removeListener(_onState);
     _sub?.cancel();
     super.dispose();
   }

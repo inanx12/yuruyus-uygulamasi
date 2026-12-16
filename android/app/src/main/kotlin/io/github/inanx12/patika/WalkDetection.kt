@@ -131,7 +131,7 @@ object WalkDetection {
         if (active) onWalkingStopped(ctx)
     }
 
-    private fun isTracking(ctx: Context) = prefs(ctx).getBoolean("tracking", false)
+    fun isTracking(ctx: Context) = prefs(ctx).getBoolean("tracking", false)
 
     fun snooze(ctx: Context) {
         prefs(ctx).edit().putLong("snoozeUntil", System.currentTimeMillis() + SNOOZE_MS).apply()

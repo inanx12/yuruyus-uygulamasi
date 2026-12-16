@@ -7,6 +7,7 @@ import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/detection_ui.dart';
 import '../widgets/health_ui.dart';
+import '../widgets/streak_ui.dart';
 import 'onboarding_screen.dart';
 import 'privacy_screen.dart';
 
@@ -172,6 +173,9 @@ class ProfileScreen extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 20),
+          const SectionTitle('Seri 🔥'),
+          const StreakSettingsCard(),
           if (Theme.of(context).platform == TargetPlatform.android) ...[
             const SizedBox(height: 20),
             const SectionTitle('Bağlantılar'),

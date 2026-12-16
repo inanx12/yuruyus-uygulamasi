@@ -22,6 +22,7 @@ class TransitionReceiver : BroadcastReceiver() {
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 if (WalkDetection.isEnabled(ctx)) WalkDetection.register(ctx)
+                StreakReminder.schedule(ctx)
             }
 
             ACTION_SNOOZE -> WalkDetection.snooze(ctx)

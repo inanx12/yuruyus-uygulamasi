@@ -19,12 +19,14 @@ import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Length
 import java.time.Instant
 import java.time.LocalDate
+import java.time.Period
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.reflect.KClass
@@ -199,6 +201,28 @@ object HealthConnectBridge {
             ),
         )
         return res[StepsRecord.COUNT_TOTAL] ?: 0L
+    }
+
+    /**
+     * [fromMs] gününden bugüne her günün toplam adımı: "yyyy-MM-dd" → adım.
+     * Seri geçmişini kapatırken kullanılır. İzin yoksa boş döner.
+     */
+    suspend fun stepsByDay(ctx: Context, fromMs: Long): Map<String, Long> {
+        val c = client(ctx) ?: return emptyMap()
+        if (!c.permissionController.getGrantedPermissions().contains(STEPS_PERMISSION)) return emptyMap()
+        val zone = ZoneId.systemDefault()
+        val from = Instant.ofEpochMilli(fromMs).atZone(zone).toLocalDate().atStartOfDay()
+        val to = LocalDate.now(zone).plusDays(1).atStartOfDay()
+        val groups = c.aggregateGroupByPeriod(
+            AggregateGroupByPeriodRequest(
+                metrics = setOf(StepsRecord.COUNT_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(from, to),
+                timeRangeSlicer = Period.ofDays(1),
+            ),
+        )
+        return groups.associate { g ->
+            g.startTime.toLocalDate().toString() to (g.result[StepsRecord.COUNT_TOTAL] ?: 0L)
+        }
     }
 
     /**

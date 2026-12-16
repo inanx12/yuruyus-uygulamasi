@@ -83,6 +83,15 @@ class MainActivity : FlutterActivity() {
                     HealthConnectBridge.deleteWalk(ctx, call.argument<String>("id")!!)
                 }
                 "hcTodaySteps" -> hc(result) { HealthConnectBridge.todaySteps(ctx) }
+                "hcStepsByDay" -> hc(result) {
+                    HealthConnectBridge.stepsByDay(ctx, call.argument<Number>("from")!!.toLong())
+                }
+                "syncStreak" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    StreakReminder.sync(ctx, call.arguments as Map<String, Any?>)
+                    result.success(null)
+                }
+                "cancelStreakReminder" -> { Notifications.cancelStreakReminder(ctx); result.success(null) }
                 "hcOpenSettings" -> result.success(HealthConnectBridge.openSettings(this))
                 "hcOpenInstall" -> result.success(HealthConnectBridge.openInstall(this))
                 "takeLaunchAction" -> {

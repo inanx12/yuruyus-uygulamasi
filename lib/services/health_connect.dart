@@ -129,6 +129,17 @@ class HealthConnect {
   Future<int?> todaySteps() async =>
       (await _call<num>('hcTodaySteps'))?.toInt();
 
+  /// [from] gününden bugüne her günün adımı ("yyyy-MM-dd" → adım).
+  Future<Map<String, int>> stepsByDay(DateTime from) async {
+    final m = await _call<Map<dynamic, dynamic>>('hcStepsByDay', {
+      'from': from.millisecondsSinceEpoch,
+    });
+    return {
+      for (final e in (m ?? const {}).entries)
+        e.key as String: (e.value as num).toInt(),
+    };
+  }
+
   Future<bool> openSettings() async =>
       await _call<bool>('hcOpenSettings') == true;
 
