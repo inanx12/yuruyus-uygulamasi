@@ -16,7 +16,7 @@ has_class() { awk -v c="$1" '$1=="C" && $NF==c {f=1} END {exit !f}' "$TMP/dex.tx
 
 # 1) Manifest'te adı geçen her bileşen sınıfı APK'da olmalı.
 "$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$TMP/manifest.txt"
-grep -E '^\s+E: (activity|service|receiver|provider)' -A3 "$TMP/manifest.txt" \
+grep -E '^\s+E: (activity|service|receiver|provider) ' -A3 "$TMP/manifest.txt" \
   | grep -oE 'android:name\(0x01010003\)="[^"]+"' | sed 's/.*="//;s/"$//' | sort -u \
   | while read -r c; do
       if has_class "$c"; then echo "ok    bileşen $c"; else echo "HATA  bileşen yok: $c"; echo x >> "$TMP/fail"; fi
@@ -35,6 +35,18 @@ check_ctor androidx.work.impl.WorkDatabase_Impl ""
 check_ctor androidx.work.OverwritingInputMerger ""
 check_ctor io.github.inanx12.patika.WalkCheckWorker "Landroid/content/Context;Landroidx/work/WorkerParameters;"
 check_ctor io.github.inanx12.patika.PatikaApplication ""
+
+# 3) Health Connect: istemci ve köprü sınıfları duruyor, manifest girdileri tam.
+for c in androidx.health.connect.client.HealthConnectClient \
+         androidx.health.connect.client.impl.HealthConnectClientImpl \
+         io.github.inanx12.patika.HealthConnectBridge; do
+  if has_class "$c"; then echo "ok    sınıf $c"; else echo "HATA  sınıf yok: $c"; echo x >> "$TMP/fail"; fi
+done
+for m in androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE \
+         android.intent.action.VIEW_PERMISSION_USAGE \
+         android.permission.health.WRITE_EXERCISE; do
+  if grep -q "\"$m\"" "$TMP/manifest.txt"; then echo "ok    manifest $m"; else echo "HATA  manifestte yok: $m"; echo x >> "$TMP/fail"; fi
+done
 
 if [ -f "$TMP/fail" ]; then
   echo "❌ Release APK açılışta çökebilir (R8 kuralı eksik). android/app/proguard-rules.pro dosyasına bak."

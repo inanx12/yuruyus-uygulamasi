@@ -31,9 +31,10 @@
 | ⏱️ **Süre** | Duraklat / devam et, ekran kapalıyken de takip (bildirimli arka plan servisi) |
 | 🧠 **Yürüyüş algılama** | Başlatmayı unutursan ~3 dk içinde *"Yürüyüşe çıktın gibi görünüyor"* bildirimi. **Konum kullanmaz** (Google Activity Recognition + adım sayacı). "Başlat"a bastığında kaçırdığın dakikalar ve adımlar da eklenir |
 | ⏸️ **Otomatik duraklat / bitir** | 20 sn durunca süre durur, yürüyünce devam eder. 3 dk durunca "bitireyim mi?" diye sorar, cevap yoksa 10. dk'da kaydeder |
+| ❤️ **Health Connect** | Yürüyüşler (süre, mesafe, kalori, tırmanış, rota) **Samsung Health, Google Fit** ve diğer uygulamalara aktarılır; telefonun/saatin saydığı **günlük adım** ana sayfada görünür. Profil › Bağlantılar'dan açılır |
 | 🏆 **Motivasyon** | Günlük hedef halkası, 🔥 gün serisi, son 7 gün grafiği, rekorlar, "≈ 1 simit yaktın 🥯" karşılıkları |
 | 🌗 **Tema** | Açık, koyu ve sistem teması |
-| 🔒 **Gizlilik** | Hesap yok, sunucu yok. Tüm veriler sadece telefonunda |
+| 🔒 **Gizlilik** | Hesap yok, sunucu yok. Tüm veriler sadece telefonunda (uygulama içinde Profil › Gizlilik) |
 
 ## Telefona kurulum
 

@@ -6,7 +6,9 @@ import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/detection_ui.dart';
+import '../widgets/health_ui.dart';
 import 'onboarding_screen.dart';
+import 'privacy_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -170,6 +172,11 @@ class ProfileScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (Theme.of(context).platform == TargetPlatform.android) ...[
+            const SizedBox(height: 20),
+            const SectionTitle('Bağlantılar'),
+            const HealthConnectCard(),
+          ],
           const SizedBox(height: 20),
           const SectionTitle('Tema'),
           SegmentedButton<ThemeMode>(
@@ -213,7 +220,16 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 12),
+          Center(
+            child: TextButton.icon(
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
+              icon: const Icon(Icons.shield_outlined, size: 18),
+              label: const Text('Gizlilik'),
+            ),
+          ),
           Center(
             child: Text(
               'Patika v1.0 · Harita © OpenStreetMap katkıcıları',

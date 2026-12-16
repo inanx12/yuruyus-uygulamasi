@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/user_profile.dart';
 import '../models/walk.dart';
+import '../services/health_connect.dart';
 import '../services/storage.dart';
 
 /// Uygulama genel durumu: profil, tema ve yürüyüş geçmişi.
@@ -28,6 +31,26 @@ class AppState extends ChangeNotifier {
   /// Ana sayfadaki "yürüyüş algılama" tanıtım kartı kapatıldı mı?
   bool detectionPromoDismissed = false;
 
+  // ---- Health Connect ----
+  HcAvailability hcAvailability = HcAvailability.unavailable;
+  HcPermissions hcPermissions = HcPermissions.none;
+
+  /// Kullanıcı Health Connect'e bağlanmayı seçti mi?
+  bool healthSync = false;
+
+  /// Health Connect'e yazılmış yürüyüşlerin kimlikleri.
+  Set<String> hcSynced = {};
+
+  /// Bugünkü toplam adım (Health Connect'ten; bağlı değilse null).
+  int? todaySteps;
+
+  bool get healthConnected => healthSync && hcPermissions.any;
+
+  int get unsyncedWalkCount =>
+      walks.where((w) => !hcSynced.contains(w.id)).length;
+
+  bool isSynced(Walk w) => healthConnected && hcSynced.contains(w.id);
+
   Future<void> load() async {
     profile = await _storage.loadProfile();
     themeMode = switch (await _storage.loadThemeMode()) {
@@ -41,6 +64,8 @@ class AppState extends ChangeNotifier {
     walkDetection = await _storage.loadBool('walkDetection') ?? false;
     detectionPromoDismissed =
         await _storage.loadBool('detectionPromoDismissed') ?? false;
+    healthSync = await _storage.loadBool('healthSync') ?? false;
+    hcSynced = (await _storage.loadStringList('hcSynced') ?? const []).toSet();
     loaded = true;
     notifyListeners();
   }
@@ -87,12 +112,100 @@ class AppState extends ChangeNotifier {
     walks = [w, ...walks];
     notifyListeners();
     await _storage.saveWalks(walks);
+    // Health Connect'e yazmayı beklemeden ekrana dönüyoruz.
+    unawaited(_syncWalk(w));
   }
 
   Future<void> deleteWalk(String id) async {
     walks = walks.where((w) => w.id != id).toList();
     notifyListeners();
     await _storage.saveWalks(walks);
+    if (hcSynced.remove(id)) {
+      await _storage.saveStringList('hcSynced', hcSynced.toList());
+      if (healthConnected) await HealthConnect.instance.deleteWalk(id);
+    }
+  }
+
+  // ---- Health Connect ----
+
+  /// Cihaz durumu, izinler ve bugünkü adımı tazeler (açılışta ve uygulamaya
+  /// her dönüşte). İzinler Health Connect'ten kaldırıldıysa bunu da görür.
+  Future<void> refreshHealth() async {
+    final hc = HealthConnect.instance;
+    if (!hc.isSupported) return;
+    hcAvailability = await hc.availability();
+    if (hcAvailability == HcAvailability.available && healthSync) {
+      hcPermissions = await hc.permissions();
+      todaySteps = hcPermissions.steps ? await hc.todaySteps() : null;
+    } else {
+      hcPermissions = HcPermissions.none;
+      todaySteps = null;
+    }
+    notifyListeners();
+    if (hcPermissions.write && unsyncedWalkCount > 0) await syncAllWalks();
+  }
+
+  /// İzin ister; verildiyse geçmiş yürüyüşleri aktarır. Aktarılan sayıyı döner.
+  Future<(HcPermissions, int)> connectHealth() async {
+    final hc = HealthConnect.instance;
+    final p = await hc.requestPermissions();
+    hcPermissions = p;
+    if (p.any) {
+      healthSync = true;
+      await _storage.saveBool('healthSync', true);
+    }
+    notifyListeners();
+    var synced = 0;
+    if (p.write) synced = await syncAllWalks();
+    if (p.steps) {
+      todaySteps = await hc.todaySteps();
+      notifyListeners();
+    }
+    return (p, synced);
+  }
+
+  Future<void> disconnectHealth() async {
+    await HealthConnect.instance.revoke();
+    healthSync = false;
+    hcPermissions = HcPermissions.none;
+    todaySteps = null;
+    hcSynced = {};
+    notifyListeners();
+    await _storage.saveBool('healthSync', false);
+    await _storage.saveStringList('hcSynced', const []);
+  }
+
+  bool _syncing = false;
+
+  /// Henüz yazılmamış tüm yürüyüşleri yazar (eskiden yeniye).
+  Future<int> syncAllWalks() async {
+    if (_syncing) return 0;
+    _syncing = true;
+    var count = 0;
+    try {
+      for (final w in walks.reversed.toList()) {
+        if (hcSynced.contains(w.id)) continue;
+        if (!await HealthConnect.instance.writeWalk(w)) break;
+        hcSynced.add(w.id);
+        count++;
+      }
+    } finally {
+      _syncing = false;
+    }
+    if (count > 0) {
+      notifyListeners();
+      await _storage.saveStringList('hcSynced', hcSynced.toList());
+    }
+    return count;
+  }
+
+  Future<void> _syncWalk(Walk w) async {
+    if (!healthSync || !hcPermissions.write) return;
+    if (await HealthConnect.instance.writeWalk(w)) {
+      hcSynced.add(w.id);
+      notifyListeners();
+      await _storage.saveStringList('hcSynced', hcSynced.toList());
+    }
   }
 
   // ---- İstatistikler / motivasyon ----

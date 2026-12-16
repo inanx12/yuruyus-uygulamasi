@@ -17,6 +17,9 @@ enum NativeActionType {
 
   /// "Devam ediyorum" butonuna basıldı.
   keepGoing,
+
+  /// Health Connect gizlilik açıklamasını istedi.
+  privacy,
 }
 
 class NativeAction {
@@ -45,6 +48,7 @@ class NativeAction {
       'detected' => NativeActionType.detected,
       'finish' => NativeActionType.finish,
       'continue' => NativeActionType.keepGoing,
+      'privacy' => NativeActionType.privacy,
       _ => null,
     };
     if (type == null) return null;

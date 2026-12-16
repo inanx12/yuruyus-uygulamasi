@@ -72,7 +72,8 @@ class Walk {
     required this.downhillM,
     required this.steps,
     required this.points,
-  });
+    DateTime? endedAt,
+  }) : endedAt = endedAt ?? startedAt.add(Duration(seconds: durationSec));
 
   final String id;
   final DateTime startedAt;
@@ -91,6 +92,10 @@ class Walk {
   final int steps;
   final List<TrackPoint> points;
 
+  /// Yürüyüşün bittiği an (duraklamalar dahil). Eski kayıtlarda yoksa
+  /// başlangıç + süre kabul edilir.
+  final DateTime endedAt;
+
   double get avgSpeedKmh =>
       durationSec == 0 ? 0 : (distanceM / durationSec) * 3.6;
 
@@ -103,6 +108,7 @@ class Walk {
   Map<String, dynamic> toJson() => {
     'id': id,
     'startedAt': startedAt.toIso8601String(),
+    'endedAt': endedAt.toIso8601String(),
     'durationSec': durationSec,
     'distanceM': distanceM,
     'kcal': kcal,
@@ -131,6 +137,9 @@ class Walk {
     flatM: (j['flatM'] as num).toDouble(),
     downhillM: (j['downhillM'] as num).toDouble(),
     steps: (j['steps'] as num?)?.toInt() ?? 0,
+    endedAt: j['endedAt'] == null
+        ? null
+        : DateTime.parse(j['endedAt'] as String),
     points: (j['points'] as List<dynamic>)
         .map((p) => TrackPoint.fromJson(p as List<dynamic>))
         .toList(),

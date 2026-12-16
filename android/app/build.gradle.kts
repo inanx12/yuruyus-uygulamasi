@@ -28,7 +28,7 @@ android {
         applicationId = "io.github.inanx12.patika"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        minSdk = maxOf(flutter.minSdkVersion, 26) // Health Connect: Android 8+
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
@@ -77,4 +77,6 @@ dependencies {
     // Algılamadan birkaç dakika sonra doğrulama işi
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("androidx.core:core-ktx:1.13.1")
+    // Health Connect (Samsung Health, Google Fit vb. ile veri paylaşımı)
+    implementation("androidx.health.connect:connect-client:1.1.0")
 }

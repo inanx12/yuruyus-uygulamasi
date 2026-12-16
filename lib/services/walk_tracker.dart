@@ -308,6 +308,7 @@ class WalkTracker extends ChangeNotifier {
       downhillM: downhillM,
       steps: estimatedSteps,
       points: List.of(points),
+      endedAt: DateTime.now(),
     );
     return w;
   }

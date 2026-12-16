@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import '../widgets/health_ui.dart';
 import '../widgets/route_map.dart';
 
 class SummaryScreen extends StatelessWidget {
@@ -64,11 +65,18 @@ class SummaryScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
         children: [
-          Text(
-            date,
-            style: t.textTheme.bodyMedium?.copyWith(
-              color: t.colorScheme.onSurfaceVariant,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  date,
+                  style: t.textTheme.bodyMedium?.copyWith(
+                    color: t.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              HcSyncBadge(walk: walk),
+            ],
           ),
           const SizedBox(height: 12),
 

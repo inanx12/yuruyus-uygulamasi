@@ -15,3 +15,9 @@
 # Uygulamanın kendi Android kodu (bildirim, algılama, köprü) küçük; tamamen
 # koruyalım ki manifest/yansıma ile çağrılan hiçbir şey kaybolmasın.
 -keep class io.github.inanx12.patika.** { *; }
+
+# Health Connect: kütüphane kendi kurallarıyla geliyor ama cihazda deneme
+# imkânımız olmadan bir R8 sürprizi daha yaşamamak için tamamını koruyoruz
+# (APK'ya etkisi yalnızca birkaç yüz KB).
+-keep class androidx.health.connect.client.** { *; }
+-keep class androidx.health.platform.client.** { *; }

@@ -6,6 +6,8 @@ import '../services/native_bridge.dart';
 import '../state/app_state.dart';
 import '../widgets/detection_ui.dart';
 
+import 'privacy_screen.dart';
+
 import 'history_screen.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
@@ -17,22 +19,24 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _index = 0;
   StreamSubscription<NativeAction>? _sub;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final bridge = NativeBridge.instance;
     // Uygulama açıkken gelen bildirim eylemleri.
     _sub = bridge.actions.listen((a) {
-      if (mounted) handleDetectionAction(context, a);
+      if (mounted) _handle(a);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      AppScope.read(context).refreshHealth();
       // Uygulama bir bildirimle açıldıysa.
       final a = await bridge.takeLaunchAction();
-      if (a != null && mounted) await handleDetectionAction(context, a);
+      if (a != null && mounted) await _handle(a);
       // Algılama açıksa kaydı tazele (izin geri alındıysa ayarı kapat).
       if (!mounted) return;
       final state = AppScope.read(context);
@@ -42,8 +46,26 @@ class _HomeShellState extends State<HomeShell> {
     });
   }
 
+  Future<void> _handle(NativeAction a) async {
+    if (a.type == NativeActionType.privacy) {
+      await Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const PrivacyScreen()));
+      return;
+    }
+    await handleDetectionAction(context, a);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    // Health Connect ayarlarından dönünce izinler/adımlar değişmiş olabilir.
+    if (s == AppLifecycleState.resumed && mounted) {
+      AppScope.read(context).refreshHealth();
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _sub?.cancel();
     super.dispose();
   }
