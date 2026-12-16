@@ -82,10 +82,6 @@ object HealthConnectBridge {
         PermissionController.createRequestPermissionResultContract(PROVIDER)
             .createIntent(activity, ALL_PERMISSIONS)
 
-    fun parsePermissionResult(resultCode: Int, data: Intent?): Set<String> =
-        PermissionController.createRequestPermissionResultContract(PROVIDER)
-            .parseResult(resultCode, data)
-
     suspend fun revokeAll(ctx: Context) {
         client(ctx)?.permissionController?.revokeAllPermissions()
     }
@@ -205,18 +201,28 @@ object HealthConnectBridge {
         return res[StepsRecord.COUNT_TOTAL] ?: 0L
     }
 
-    /** Health Connect'in veri/izin yönetim ekranını açar. */
-    fun openSettings(activity: Activity): Boolean = try {
-        val intent = if (Build.VERSION.SDK_INT >= 34) {
-            HealthConnectClient.getHealthConnectManageDataIntent(activity, PROVIDER)
-        } else {
-            Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
+    /**
+     * Health Connect'te doğrudan Patika'nın izin sayfasını açar (Android 14+);
+     * olmazsa genel Health Connect ayarlarına düşer.
+     */
+    fun openSettings(activity: Activity): Boolean {
+        val candidates = buildList {
+            if (Build.VERSION.SDK_INT >= 34) {
+                add(Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS")
+                    .putExtra(Intent.EXTRA_PACKAGE_NAME, activity.packageName))
+                add(HealthConnectClient.getHealthConnectManageDataIntent(activity, PROVIDER))
+            }
+            add(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS))
         }
-        activity.startActivity(intent)
-        true
-    } catch (e: Exception) {
-        Log.w(TAG, "ayarlar açılamadı", e)
-        false
+        for (intent in candidates) {
+            try {
+                activity.startActivity(intent)
+                return true
+            } catch (e: Exception) {
+                Log.w(TAG, "açılamadı: ${intent.action}", e)
+            }
+        }
+        return false
     }
 
     /** Health Connect yüklü değilse / güncellenmesi gerekiyorsa Play Store'u açar. */

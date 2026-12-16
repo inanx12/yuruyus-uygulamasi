@@ -168,6 +168,27 @@ void main() {
     expect(s.healthSync, isFalse);
   });
 
+  test('izin ekranı açılamazsa bu reddetmekten ayrı raporlanır', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'hcRequestPermissions') {
+            throw PlatformException(code: 'hc', message: 'No Activity found');
+          }
+          return null;
+        });
+    final s = await makeState([]);
+    final (p, _) = await s.connectHealth();
+    expect(p.any, isFalse);
+    expect(s.hcRequestError, 'No Activity found');
+  });
+
+  test('reddedince hata yok, sadece izin yok', () async {
+    granted = {'write': false, 'route': false, 'steps': false};
+    final s = await makeState([]);
+    await s.connectHealth();
+    expect(s.hcRequestError, isNull);
+  });
+
   test('yalnızca adım izni: okur ama yazmaz', () async {
     granted = {'write': false, 'route': false, 'steps': true};
     final s = await makeState([_walk('a', DateTime(2026, 12, 15))]);

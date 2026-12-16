@@ -56,6 +56,16 @@ Future<void> connectHealthFlow(BuildContext context) async {
 
   final (p, synced) = await state.connectHealth();
   if (!context.mounted) return;
+  if (!p.any && state.hcRequestError != null) {
+    _snack(
+      context,
+      'Health Connect izin ekranı açılamadı (${state.hcRequestError}). '
+      'İzinleri Health Connect ayarlarından verebilirsin.',
+      actionLabel: 'Ayarlar',
+      onAction: hc.openSettings,
+    );
+    return;
+  }
   if (!p.any) {
     // Android, iki kez reddedilen izin ekranını bir daha göstermez; o yüzden
     // Health Connect ayarlarına giden bir yol da sunuyoruz.

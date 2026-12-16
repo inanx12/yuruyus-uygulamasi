@@ -59,11 +59,20 @@ class HealthConnect {
   bool get isSupported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+  /// Son çağrıda oluşan hata (izin reddiyle karışmasın diye ayrı tutulur).
+  String? lastError;
+
   Future<T?> _call<T>(String method, [Object? args]) async {
     if (!isSupported) return null;
+    lastError = null;
     try {
       return await _channel.invokeMethod<T>(method, args);
+    } on PlatformException catch (e) {
+      lastError = e.message ?? e.code;
+      debugPrint('Health Connect $method: $e');
+      return null;
     } catch (e) {
+      lastError = '$e';
       debugPrint('Health Connect $method: $e');
       return null;
     }

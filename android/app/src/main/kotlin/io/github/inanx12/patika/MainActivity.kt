@@ -2,6 +2,7 @@ package io.github.inanx12.patika
 
 import android.content.Intent
 import android.util.Log
+import androidx.activity.result.contract.ActivityResultContracts
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -67,11 +68,7 @@ class MainActivity : FlutterActivity() {
                         result.error("busy", "izin ekranı zaten açık", null)
                     } else try {
                         permissionResult = result
-                        @Suppress("DEPRECATION")
-                        startActivityForResult(
-                            HealthConnectBridge.permissionIntent(this),
-                            HealthConnectBridge.REQUEST_CODE,
-                        )
+                        requestHealthPermissions()
                     } catch (e: Exception) {
                         permissionResult = null
                         result.error("hc", e.message, null)
@@ -102,19 +99,47 @@ class MainActivity : FlutterActivity() {
         handleIntent(intent, fromLaunch = true)
     }
 
+    /**
+     * Android 14+ sürümlerinde Health Connect izinleri normal çalışma zamanı
+     * izinleridir ve kütüphane, yalnızca ComponentActivity'nin yakalayıp
+     * requestPermissions()'a çevirdiği "sahte" bir intent üretir.
+     * FlutterActivity bunu yakalamadığı için o çeviriyi burada biz yapıyoruz;
+     * Android 13 ve öncesinde ise intent gerçekten Health Connect uygulamasını açar.
+     */
+    private fun requestHealthPermissions() {
+        val intent = HealthConnectBridge.permissionIntent(this)
+        if (intent.action == ActivityResultContracts.RequestMultiplePermissions.ACTION_REQUEST_PERMISSIONS) {
+            val perms = intent.getStringArrayExtra(
+                ActivityResultContracts.RequestMultiplePermissions.EXTRA_PERMISSIONS,
+            ) ?: HealthConnectBridge.ALL_PERMISSIONS.toTypedArray()
+            requestPermissions(perms, HealthConnectBridge.REQUEST_CODE)
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, HealthConnectBridge.REQUEST_CODE)
+        }
+    }
+
+    /** İzin ekranı kapandı: gerçek durumu Health Connect'ten okuyup Flutter'a ver. */
+    private fun deliverHealthPermissions() {
+        val pending = permissionResult ?: return
+        permissionResult = null
+        hc(pending) { HealthConnectBridge.describe(HealthConnectBridge.granted(applicationContext)) }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == HealthConnectBridge.REQUEST_CODE) deliverHealthPermissions()
+    }
+
     @Deprecated("FlutterActivity hâlâ bu API'yi kullanıyor")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != HealthConnectBridge.REQUEST_CODE) return
-        val pending = permissionResult ?: return
-        permissionResult = null
-        hc(pending) {
-            // Sonuç yalnızca bu seferkileri içerir; önceden verilmişleri de katmak için
-            // gerçek durumu Health Connect'ten tekrar soruyoruz.
-            HealthConnectBridge.parsePermissionResult(resultCode, data)
-            HealthConnectBridge.describe(HealthConnectBridge.granted(applicationContext))
-        }
+        if (requestCode == HealthConnectBridge.REQUEST_CODE) deliverHealthPermissions()
     }
 
     override fun onDestroy() {

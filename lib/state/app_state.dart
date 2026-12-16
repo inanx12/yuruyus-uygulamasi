@@ -44,6 +44,9 @@ class AppState extends ChangeNotifier {
   /// Bugünkü toplam adım (Health Connect'ten; bağlı değilse null).
   int? todaySteps;
 
+  /// İzin ekranı açılamadıysa nedeni (reddetmekten farklı bir durum).
+  String? hcRequestError;
+
   bool get healthConnected => healthSync && hcPermissions.any;
 
   int get unsyncedWalkCount =>
@@ -149,6 +152,7 @@ class AppState extends ChangeNotifier {
   Future<(HcPermissions, int)> connectHealth() async {
     final hc = HealthConnect.instance;
     final p = await hc.requestPermissions();
+    hcRequestError = hc.lastError;
     hcPermissions = p;
     if (p.any) {
       healthSync = true;
