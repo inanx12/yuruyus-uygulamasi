@@ -22,7 +22,7 @@ class _HomeScreenState extends State<HomeScreen>
   /// Seri paneli: 🔥 göstergesine basınca açılır/kapanır.
   late final AnimationController _streak = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
+    duration: const Duration(milliseconds: 700),
     reverseDuration: const Duration(milliseconds: 380),
   );
 
