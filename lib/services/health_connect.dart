@@ -140,6 +140,25 @@ class HealthConnect {
     };
   }
 
+  /// [from]–[to] arası adımlar, [minutes] dakikalık dilimlerle: dilimin
+  /// başlangıcı → adım. Adımı olmayan dilimler eksik olabilir.
+  Future<Map<DateTime, int>> stepsBuckets(
+    DateTime from,
+    DateTime to, {
+    int minutes = 10,
+  }) async {
+    final m = await _call<Map<dynamic, dynamic>>('hcStepsBuckets', {
+      'from': from.millisecondsSinceEpoch,
+      'to': to.millisecondsSinceEpoch,
+      'minutes': minutes,
+    });
+    return {
+      for (final e in (m ?? const {}).entries)
+        DateTime.fromMillisecondsSinceEpoch((e.key as num).toInt()):
+            (e.value as num).toInt(),
+    };
+  }
+
   Future<bool> openSettings() async =>
       await _call<bool>('hcOpenSettings') == true;
 

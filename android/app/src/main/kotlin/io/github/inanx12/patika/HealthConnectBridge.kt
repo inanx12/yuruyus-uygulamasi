@@ -19,11 +19,13 @@ import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.request.AggregateGroupByDurationRequest
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Length
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.Period
@@ -222,6 +224,28 @@ object HealthConnectBridge {
         )
         return groups.associate { g ->
             g.startTime.toLocalDate().toString() to (g.result[StepsRecord.COUNT_TOTAL] ?: 0L)
+        }
+    }
+
+    /**
+     * [fromMs]–[toMs] arasındaki adımlar, [minutes] dakikalık dilimlerle:
+     * dilim başlangıcı (ms) → adım. Adımı olmayan dilimler gelmeyebilir.
+     * Günlük aktivite grafiği için. İzin yoksa boş döner.
+     */
+    suspend fun stepsBuckets(ctx: Context, fromMs: Long, toMs: Long, minutes: Long): Map<Long, Long> {
+        val c = client(ctx) ?: return emptyMap()
+        if (!c.permissionController.getGrantedPermissions().contains(STEPS_PERMISSION)) return emptyMap()
+        val to = minOf(toMs, System.currentTimeMillis())
+        if (to <= fromMs) return emptyMap()
+        val groups = c.aggregateGroupByDuration(
+            AggregateGroupByDurationRequest(
+                metrics = setOf(StepsRecord.COUNT_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(Instant.ofEpochMilli(fromMs), Instant.ofEpochMilli(to)),
+                timeRangeSlicer = Duration.ofMinutes(minutes),
+            ),
+        )
+        return groups.associate { g ->
+            g.startTime.toEpochMilli() to (g.result[StepsRecord.COUNT_TOTAL] ?: 0L)
         }
     }
 

@@ -104,6 +104,14 @@ class MainActivity : FlutterActivity() {
                     HealthConnectBridge.deleteWalk(ctx, call.argument<String>("id")!!)
                 }
                 "hcTodaySteps" -> hc(result) { HealthConnectBridge.todaySteps(ctx) }
+                "hcStepsBuckets" -> hc(result) {
+                    HealthConnectBridge.stepsBuckets(
+                        ctx,
+                        call.argument<Number>("from")!!.toLong(),
+                        call.argument<Number>("to")!!.toLong(),
+                        call.argument<Number>("minutes")!!.toLong(),
+                    )
+                }
                 "hcStepsByDay" -> hc(result) {
                     HealthConnectBridge.stepsByDay(ctx, call.argument<Number>("from")!!.toLong())
                 }

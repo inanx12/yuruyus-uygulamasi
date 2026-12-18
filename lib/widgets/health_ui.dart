@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../models/walk.dart';
 import '../screens/privacy_screen.dart';
 import '../services/health_connect.dart';
+import '../screens/activity_screen.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import 'activity_chart.dart';
 import 'detection_ui.dart';
 
 /// Health Connect'in tanınan rengi (mavi-mor).
@@ -465,84 +467,125 @@ class StepsTodayCard extends StatelessWidget {
     final dailyStepGoal = AppScope.of(context).dailyStepGoal;
     final progress = (steps / dailyStepGoal).clamp(0.0, 1.0);
     final done = steps >= dailyStepGoal;
+    final act = AppScope.of(context).todayActivity;
+    final hasHours = act != null && act.totalSteps > 0;
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: hcColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const ActivityScreen())),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: hcColor.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.directions_walk_rounded,
+                      color: hcColor,
+                      size: 20,
+                    ),
                   ),
-                  child: const Icon(
-                    Icons.directions_walk_rounded,
-                    color: hcColor,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: _stepFmt.format(steps),
-                              style: t.textTheme.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.w900,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: _stepFmt.format(steps),
+                                style: t.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w900,
+                                ),
                               ),
-                            ),
-                            TextSpan(
-                              text: '  adım bugün',
-                              style: t.textTheme.bodyMedium?.copyWith(
-                                color: t.colorScheme.onSurfaceVariant,
+                              TextSpan(
+                                text: '  adım bugün',
+                                style: t.textTheme.bodyMedium?.copyWith(
+                                  color: t.colorScheme.onSurfaceVariant,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      Text(
-                        done
-                            ? 'Günlük hedef tamam 🎯'
-                            : 'Hedefe ${_stepFmt.format(dailyStepGoal - steps)} adım',
-                        style: t.textTheme.bodySmall?.copyWith(
-                          color: done
-                              ? AppColors.green
-                              : t.colorScheme.onSurfaceVariant,
-                          fontWeight: done ? FontWeight.w700 : null,
+                        Text(
+                          done
+                              ? 'Günlük hedef tamam 🎯'
+                              : 'Hedefe ${_stepFmt.format(dailyStepGoal - steps)} adım',
+                          style: t.textTheme.bodySmall?.copyWith(
+                            color: done
+                                ? AppColors.green
+                                : t.colorScheme.onSurfaceVariant,
+                            fontWeight: done ? FontWeight.w700 : null,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                  Tooltip(
+                    message:
+                        'Health Connect: telefon, saat ve diğer uygulamalar',
+                    child: Icon(
+                      Icons.favorite_rounded,
+                      size: 16,
+                      color: hcColor.withValues(alpha: 0.7),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 8,
+                  color: done ? AppColors.green : hcColor,
+                  backgroundColor: t.colorScheme.surfaceContainerHighest,
                 ),
-                Tooltip(
-                  message: 'Health Connect: telefon, saat ve diğer uygulamalar',
-                  child: Icon(
-                    Icons.favorite_rounded,
-                    size: 16,
-                    color: hcColor.withValues(alpha: 0.7),
-                  ),
+              ),
+              if (hasHours) ...[
+                const SizedBox(height: 14),
+                MiniHourlyBars(
+                  values: [for (final v in act.hourlySteps) v.toDouble()],
+                  color: hcColor,
+                  nowHour: DateTime.now().hour,
                 ),
               ],
-            ),
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 8,
-                color: done ? AppColors.green : hcColor,
-                backgroundColor: t.colorScheme.surfaceContainerHighest,
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  if (hasHours)
+                    Text(
+                      '00',
+                      style: t.textTheme.labelSmall?.copyWith(
+                        color: t.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  const Spacer(),
+                  Text(
+                    'Saat saat gör',
+                    style: t.textTheme.labelMedium?.copyWith(
+                      color: t.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: t.colorScheme.onSurfaceVariant,
+                  ),
+                ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

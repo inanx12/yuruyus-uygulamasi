@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/user_profile.dart';
 import '../models/walk.dart';
+import '../services/activity.dart';
 import '../services/backup.dart';
 import '../services/health_connect.dart';
 import '../services/native_bridge.dart';
@@ -129,6 +130,72 @@ class AppState extends ChangeNotifier {
 
   /// İzin ekranı açılamadıysa nedeni (reddetmekten farklı bir durum).
   String? hcRequestError;
+
+  // ---- Günlük aktivite (10 dakikalık adımlar) ----
+  Map<DateTime, int> _todayBuckets = const {};
+  DateTime? _todayBucketsDay;
+
+  /// Geçmiş günler değişmez; ekranda gün değiştirirken tekrar okumayalım.
+  final Map<DateTime, Map<DateTime, int>> _bucketCache = {};
+
+  /// Bugünün saat saat aktivitesi (ana sayfadaki küçük grafik).
+  DayActivity? get todayActivity {
+    final p = profile;
+    if (p == null) return null;
+    final d = _day(DateTime.now());
+    return DayActivity.build(
+      day: d,
+      buckets: stepsAvailable && _todayBucketsDay == d
+          ? _todayBuckets
+          : const {},
+      walks: walks,
+      profile: p,
+      hasSteps: stepsAvailable,
+    );
+  }
+
+  /// Bir günün aktivitesi; adımlar Health Connect'ten okunur.
+  Future<DayActivity?> activityFor(DateTime day) async {
+    final p = profile;
+    if (p == null) return null;
+    final d = _day(day);
+    final today = _day(DateTime.now());
+    var buckets = const <DateTime, int>{};
+    if (stepsAvailable) {
+      if (d == today) {
+        await _loadTodayBuckets();
+        buckets = _todayBuckets;
+      } else {
+        final cached = _bucketCache[d];
+        if (cached != null) {
+          buckets = cached;
+        } else {
+          final hc = HealthConnect.instance;
+          buckets = await hc.stepsBuckets(d, _nextDay(d));
+          if (hc.lastError == null) _bucketCache[d] = buckets;
+        }
+      }
+    }
+    return DayActivity.build(
+      day: d,
+      buckets: buckets,
+      walks: walks,
+      profile: p,
+      hasSteps: stepsAvailable,
+    );
+  }
+
+  Future<void> _loadTodayBuckets() async {
+    final d = _day(DateTime.now());
+    final hc = HealthConnect.instance;
+    final b = await hc.stepsBuckets(d, _nextDay(d));
+    if (hc.lastError != null) return;
+    _todayBuckets = b;
+    _todayBucketsDay = d;
+    notifyListeners();
+  }
+
+  static DateTime _nextDay(DateTime d) => DateTime(d.year, d.month, d.day + 1);
 
   bool get healthConnected => healthSync && hcPermissions.any;
 
@@ -662,6 +729,7 @@ class AppState extends ChangeNotifier {
     if (hcAvailability == HcAvailability.available && healthSync) {
       hcPermissions = await hc.permissions();
       todaySteps = hcPermissions.steps ? await hc.todaySteps() : null;
+      if (hcPermissions.steps) await _loadTodayBuckets();
     } else {
       hcPermissions = HcPermissions.none;
       todaySteps = null;
@@ -687,6 +755,7 @@ class AppState extends ChangeNotifier {
     if (p.write) synced = await syncAllWalks();
     if (p.steps) {
       todaySteps = await hc.todaySteps();
+      await _loadTodayBuckets();
       notifyListeners();
       await updateStreak();
     }
