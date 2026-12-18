@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../state/app_state.dart';
@@ -9,8 +10,36 @@ import '../widgets/health_ui.dart';
 import '../widgets/streak_ui.dart';
 import 'history_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin {
+  /// Seri paneli: 🔥 göstergesine basınca açılır/kapanır.
+  late final AnimationController _streak = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+    reverseDuration: const Duration(milliseconds: 380),
+  );
+
+  bool get _streakOpen =>
+      _streak.status == AnimationStatus.forward ||
+      _streak.status == AnimationStatus.completed;
+
+  void _toggleStreak() {
+    HapticFeedback.selectionClick();
+    setState(() => _streakOpen ? _streak.reverse() : _streak.forward());
+  }
+
+  @override
+  void dispose() {
+    _streak.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,10 +80,16 @@ class HomeScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              if (state.streakEnabled) _StreakChip(streak: streak),
+              if (state.streakEnabled)
+                _StreakChip(
+                  streak: streak,
+                  open: _streakOpen,
+                  onTap: _toggleStreak,
+                ),
             ],
           ),
           const SizedBox(height: 20),
+          if (state.streakEnabled) _StreakPanel(animation: _streak),
 
           // ---- Günlük hedef halkası ----
           Card(
@@ -131,11 +166,6 @@ class HomeScreen extends StatelessWidget {
           // ---- Başla butonu ----
           _StartButton(onTap: () => launchTracking(context)),
           const SizedBox(height: 16),
-
-          if (state.streakEnabled) ...[
-            const StreakCard(),
-            const SizedBox(height: 16),
-          ],
 
           if (state.healthConnected && state.todaySteps != null) ...[
             StepsTodayCard(steps: state.todaySteps!),
@@ -237,36 +267,146 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class _StreakChip extends StatelessWidget {
-  const _StreakChip({required this.streak});
+/// Üstteki 🔥 seri göstergesi. Basınca içe çöker, bırakınca yaylanarak
+/// geri gelir; ok, panelin açık olup olmadığını gösterir.
+class _StreakChip extends StatefulWidget {
+  const _StreakChip({
+    required this.streak,
+    required this.open,
+    required this.onTap,
+  });
   final int streak;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  State<_StreakChip> createState() => _StreakChipState();
+}
+
+class _StreakChipState extends State<_StreakChip> {
+  bool _pressed = false;
+
+  void _press(bool v) {
+    if (_pressed != v) setState(() => _pressed = v);
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final active = streak > 0;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: active
-            ? AppColors.kcal.withValues(alpha: 0.15)
-            : t.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(40),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(active ? '🔥' : '💤', style: const TextStyle(fontSize: 18)),
-          const SizedBox(width: 4),
-          Text(
-            '$streak gün',
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              color: active ? AppColors.kcal : t.colorScheme.onSurfaceVariant,
+    final active = widget.streak > 0;
+    final color = active ? AppColors.kcal : t.colorScheme.onSurfaceVariant;
+    return Semantics(
+      button: true,
+      expanded: widget.open,
+      label: '${widget.streak} günlük seri. Ayrıntılar için dokun',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => _press(true),
+        onTapCancel: () => _press(false),
+        onTapUp: (_) => _press(false),
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: _pressed ? 0.88 : 1,
+          duration: _pressed
+              ? const Duration(milliseconds: 90)
+              : const Duration(milliseconds: 650),
+          curve: _pressed ? Curves.easeOut : Curves.elasticOut,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+            decoration: BoxDecoration(
+              color: active
+                  ? AppColors.kcal.withValues(alpha: widget.open ? 0.24 : 0.15)
+                  : t.colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(40),
+              border: Border.all(
+                color: widget.open
+                    ? color.withValues(alpha: 0.55)
+                    : Colors.transparent,
+                width: 1.5,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  active ? '🔥' : '💤',
+                  style: const TextStyle(fontSize: 18),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '${widget.streak} gün',
+                  style: TextStyle(fontWeight: FontWeight.w800, color: color),
+                ),
+                const SizedBox(width: 2),
+                AnimatedRotation(
+                  turns: widget.open ? 0.5 : 0,
+                  duration: const Duration(milliseconds: 450),
+                  curve: Curves.easeOutBack,
+                  child: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 20,
+                    color: color,
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
+    );
+  }
+}
+
+/// 🔥 göstergesinin altında açılan seri kartı.
+///
+/// Açılış: yükseklik hedefini biraz aşıp geri oturur (alttaki kartlar da
+/// yumuşakça zıplar), kart göstergenin olduğu köşeden büyüyerek gelir,
+/// içindeki günler sırayla belirir. Kapanış kısa ve zıplamasız.
+class _StreakPanel extends StatelessWidget {
+  const _StreakPanel({required this.animation});
+  final AnimationController animation;
+
+  static const _open = Cubic(0.34, 1.45, 0.5, 1); // hafif taşmalı (bounce)
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: animation,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: StreakCard(reveal: animation),
+      ),
+      builder: (context, child) {
+        final v = animation.value;
+        if (v == 0) return const SizedBox.shrink();
+        final closing = animation.status == AnimationStatus.reverse;
+        final h = closing
+            ? Curves.easeInCubic.transform(v)
+            : _open.transform(v.clamp(0.0, 1.0));
+        final scale = closing
+            ? 0.92 + 0.08 * v
+            : 0.82 + 0.18 * Curves.easeOutBack.transform(v);
+        final fade = closing
+            ? Curves.easeIn.transform(v)
+            : const Interval(0, 0.35, curve: Curves.easeOut).transform(v);
+        return ClipRect(
+          clipBehavior: h > 1 ? Clip.none : Clip.hardEdge,
+          child: Align(
+            alignment: Alignment.topCenter,
+            heightFactor: h.clamp(0.0, 1.2),
+            child: Opacity(
+              opacity: fade,
+              child: Transform.scale(
+                scale: scale,
+                alignment: Alignment.topRight,
+                child: child,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

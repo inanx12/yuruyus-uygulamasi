@@ -36,7 +36,11 @@ double todayFraction(AppState s) {
 // ----------------------------------------------------------------------
 
 class StreakCard extends StatelessWidget {
-  const StreakCard({super.key});
+  const StreakCard({super.key, this.reveal});
+
+  /// Açılış animasyonu (0→1). Verilirse günler sırayla "zıplayarak" belirir
+  /// ve bugünün halkası dolar.
+  final Animation<double>? reveal;
 
   @override
   Widget build(BuildContext context) {
@@ -111,7 +115,7 @@ class StreakCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
-            _WeekStrip(fraction: todayFraction(s)),
+            _WeekStrip(fraction: todayFraction(s), reveal: reveal),
             const SizedBox(height: 12),
             Row(
               children: [
@@ -194,8 +198,48 @@ class _Flame extends StatelessWidget {
 
 /// Bu haftanın günleri (Pzt-Paz): 🔥 tamam, 🛡️ kalkan, ✕ kaçtı, bugün halka.
 class _WeekStrip extends StatelessWidget {
-  const _WeekStrip({required this.fraction});
+  const _WeekStrip({required this.fraction, this.reveal});
   final double fraction;
+  final Animation<double>? reveal;
+
+  /// [i]. günün yuvarlağı: sırayla, yaylanarak büyür. Kapanırken dokunmaz.
+  Widget _pop(int i, Widget child) {
+    final r = reveal;
+    if (r == null) return child;
+    final start = 0.22 + i * 0.06;
+    final curve = Interval(
+      start,
+      (start + 0.5).clamp(0, 1),
+      curve: Curves.elasticOut,
+    );
+    return AnimatedBuilder(
+      animation: r,
+      child: child,
+      builder: (context, child) {
+        if (r.status == AnimationStatus.reverse) return child!;
+        final v = math.max(0.0, curve.transform(r.value));
+        return Opacity(
+          opacity: (v * 3).clamp(0.0, 1.0),
+          child: Transform.scale(scale: v, child: child),
+        );
+      },
+    );
+  }
+
+  /// Bugünün halkası açılışta 0'dan dolar.
+  Widget _fill(Widget Function(double f) build) {
+    final r = reveal;
+    if (r == null) return build(fraction);
+    const curve = Interval(0.45, 1, curve: Curves.easeOutCubic);
+    return AnimatedBuilder(
+      animation: r,
+      builder: (context, _) => build(
+        r.status == AnimationStatus.reverse
+            ? fraction
+            : fraction * curve.transform(r.value),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -239,27 +283,29 @@ class _WeekStrip extends StatelessWidget {
                 ),
               );
             } else if (isToday) {
-              dot = Stack(
-                fit: StackFit.expand,
-                children: [
-                  CircularProgressIndicator(
-                    value: fraction,
-                    strokeWidth: 3.5,
-                    color: AppColors.kcal,
-                    backgroundColor: t.colorScheme.surfaceContainerHighest,
-                    strokeCap: StrokeCap.round,
-                  ),
-                  Center(
-                    child: Text(
-                      '${(fraction * 100).round()}',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        color: t.colorScheme.onSurfaceVariant,
+              dot = _fill(
+                (fraction) => Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CircularProgressIndicator(
+                      value: fraction,
+                      strokeWidth: 3.5,
+                      color: AppColors.kcal,
+                      backgroundColor: t.colorScheme.surfaceContainerHighest,
+                      strokeCap: StrokeCap.round,
+                    ),
+                    Center(
+                      child: Text(
+                        '${(fraction * 100).round()}',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: t.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               );
             } else if (mark == DayMark.missed) {
               dot = Container(
@@ -286,7 +332,7 @@ class _WeekStrip extends StatelessWidget {
             }
             return Column(
               children: [
-                SizedBox(width: 32, height: 32, child: dot),
+                _pop(i, SizedBox(width: 32, height: 32, child: dot)),
                 const SizedBox(height: 4),
                 Text(
                   _dayNames[i],
