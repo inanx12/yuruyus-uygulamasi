@@ -70,6 +70,8 @@ class MotivationTest {
                 val text = m.title + " " + m.body
                 assertFalse("${m.id}: $text", text.contains('{') || text.contains('}'))
                 assertTrue("${m.id} çok uzun: ${m.body}", m.body.length <= 140)
+                // Başlık tek satır: uzunsa telefonda "…" ile kesilir.
+                assertTrue("${m.id} başlığı uzun: ${m.title}", m.title.length <= 34)
             }
         }
         assertEquals("2,1 km ya da 1.760 adım", Motivation.leftText(s))

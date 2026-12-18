@@ -78,21 +78,21 @@ object Motivation {
         Kind.CLOSE to listOf(
             Template("close1", "Az kaldı! 🏁", "Hedefe sadece {left} kaldı. {min} bir tur ve bugün tamam ✅"),
             Template("close2", "Bitiş çizgisi göründü 👀", "{left} daha yürürsen bugünkü hedef cepte. Bırakmak yok!"),
-            Template("close3", "Son düzlük 💪", "Yolun çoğunu yürüdün, kalan {left}. Hadi kapatalım şunu."),
+            Template("close3", "Son düzlük 💪", "Yolun çoğunu yürüdün, kalan {left}. Hadi yapalım şunu."),
             Template("close4", "{pct} tamam 🔥", "Kalan {left} için {min} bir yürüyüş yeter."),
         ),
         Kind.RISK to listOf(
             Template("risk1", "🔥 {streak} günlük serin seni bekliyor", "Bugün hedef henüz tamam değil. {min} bir tur zinciri korur, sonra keyfine bak 😌"),
             Template("risk2", "Seri alarmı 🚨", "{streak} gündür bırakmadın, bugün mü bırakacaksın? Hedefe {left} kaldı."),
-            Template("risk3", "Gün bitmeden bir tur? 🌙", "{streak} günlük seri, {min} bir yürüyüşe bakıyor. Ayakkabılar kapıda 👟"),
+            Template("risk3", "Bir tur atmak ister misin? 🌙", "{streak} günlük seri, {min} bir yürüyüşe bakıyor. Ayakkabılar kapıda 👟"),
             Template("risk4", "{streak} gün emek var bu seride 💪", "Bugünü de ekleyelim mi? Hedefe {left} kaldı."),
-            Template("risk5", "Kalkanın var ama… 🛡️", "Kalkan seriyi kurtarır, ama asıl şampiyon yürüyerek korur 😉 Hedefe {left} kaldı.") { it.shields > 0 },
+            Template("risk5", "Kalkanın var ama… 🛡️", "Kalkan seriyi kurtarır, ama asıl şampiyon seriyi yürüyerek korur 😉 Hedefe {left} kaldı.") { it.shields > 0 },
         ),
         Kind.KEEP to listOf(
             Template("keep1", "Seri {streak} gün, sırada {next}. gün 🔥", "Bugünün hedefi {left}. Erken halledersen akşam rahat 😎"),
-            Template("keep2", "Zincir büyüyor ⛓️", "{streak} gün üst üste! Bugün de {min} bir yürüyüşle devam?"),
+            Template("keep2", "Zincir büyüyor ⛓️", "{streak} gün üst üste! Bugün de {min} bir yürüyüşle devam edelim mi?"),
             Template("keep3", "Bugün {next}. gün olsun mu? 🔥", "Hava almak, kafa dağıtmak, seriyi uzatmak: tek yürüyüşte üçü birden."),
-            Template("keep4", "Kalkana {toShield} gün 🛡️", "7 gün üst üste = 1 kalkan. Bugün hedefi tamamla, kalkan yaklaşsın.") {
+            Template("keep4", "Kalkana {toShield} gün 🛡️", "7 gün üst üste = 1 kalkan. Bugün hedefi tamamla, kalkana yaklaş 👍") {
                 it.shields < it.maxShields && it.towardShield >= 3
             },
         ),
@@ -100,7 +100,7 @@ object Motivation {
             Template("back1", "Seni özledik{name} 👋", "Son yürüyüşün {days} gün önceydi. Kısa bir turla yeniden başlamaya ne dersin?"),
             Template("back2", "Yeniden başlamak en zoru… 💚", "…ama sadece ilk 5 dakikası. Sonrası kendiliğinden geliyor, söz 🙂"),
             Template("back3", "Patika tozlandı 🧹", "{days} gündür yürüyüş yok. 15 dakikalık bir turla tozunu alalım mı?"),
-            Template("back4", "Bugün iyi bir gün 🌤️", "Mükemmel bir başlangıca gerek yok, sadece bir başlangıca. Kısa bir tur?"),
+            Template("back4", "Bugün iyi bir gün 🌤️", "Mükemmel bir başlangıca gerek yok, sadece bir başlangıç yeter. Kısa bir tur atmak ister misin?"),
         ),
         Kind.START to listOf(
             Template("start1", "Yeni seri, ilk gün 🔥", "Bugün hedefini tamamla, zincirin ilk halkası hazır. {left} yeter."),
