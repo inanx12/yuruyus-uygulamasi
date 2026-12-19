@@ -88,7 +88,13 @@ lib/
 
 ### APK imzası hakkında
 
-Bu repo herkese açık olduğu için, kolay kurulum adına imza anahtarı (`android/app/patika-release.jks`) repoda duruyor. Kişisel kullanım için sorun değil. Uygulamayı Play Store'a koymak istersen yeni bir anahtar oluşturup GitHub **Settings → Secrets → Actions** altına `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` olarak ekle; workflow otomatik olarak onu kullanır.
+Bu repo herkese açık olduğu için, kolay kurulum adına GitHub APK'sının imza anahtarı (`android/app/patika-release.jks`) repoda duruyor. Bu anahtar **yalnızca** GitHub'dan elle kurulan test sürümleri içindir; Play Store'a asla bununla yükleme yapılmaz.
+
+### Google Play
+
+Play'e çıkış için gereken her şey [`docs/play-store/`](docs/play-store/README.md) klasöründe: kontrol listesi, mağaza metinleri, form cevapları ve görseller. GitHub **Settings → Secrets → Actions** altına `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_KEYSTORE_PASSWORD`, `UPLOAD_KEY_ALIAS` eklenince CI, Play'e yüklenecek `.aab` dosyasını da üretir.
+
+[Gizlilik politikası](https://inanx12.github.io/yuruyus-uygulamasi/privacy.html)
 
 ---
 

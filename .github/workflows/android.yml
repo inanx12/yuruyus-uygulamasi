@@ -39,30 +39,17 @@ jobs:
       - name: Testler
         run: flutter test
 
-      - name: İmzalama anahtarı
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      - name: İmzalama anahtarı (GitHub APK'sı)
+        # GitHub'daki APK hep repodaki herkese açık anahtarla imzalanır ki
+        # telefona elle kurulmuş sürümler üstüne güncellenebilsin.
+        # Bu anahtar ASLA Play'e yükleme anahtarı olarak kullanılmaz.
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "Gizli (secrets) anahtar kullanılıyor"
-            echo "$KEYSTORE_BASE64" | base64 -d > android/app/secret-release.jks
-            {
-              echo "storeFile=secret-release.jks"
-              echo "storePassword=$KEYSTORE_PASSWORD"
-              echo "keyPassword=$KEYSTORE_PASSWORD"
-              echo "keyAlias=$KEY_ALIAS"
-            } > android/key.properties
-          else
-            echo "Repodaki sabit anahtar kullanılıyor"
-            {
-              echo "storeFile=patika-release.jks"
-              echo "storePassword=patika-public-key"
-              echo "keyPassword=patika-public-key"
-              echo "keyAlias=patika"
-            } > android/key.properties
-          fi
+          {
+            echo "storeFile=patika-release.jks"
+            echo "storePassword=patika-public-key"
+            echo "keyPassword=patika-public-key"
+            echo "keyAlias=patika"
+          } > android/key.properties
 
       - name: APK derle
         run: |
@@ -86,6 +73,44 @@ jobs:
       - name: Kotlin testleri (hatırlatma metinleri ve saatleri)
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest --no-daemon -q
+
+      - name: Play Store paketi (AAB) — yalnızca gizli yükleme anahtarı varsa
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+        run: |
+          if [ -z "$UPLOAD_KEYSTORE_BASE64" ]; then
+            echo "UPLOAD_KEYSTORE_BASE64 tanımlı değil, AAB atlandı (bkz. docs/play-store/README.md)."
+            exit 0
+          fi
+          echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > android/app/upload.jks
+          {
+            echo "storeFile=upload.jks"
+            echo "storePassword=$UPLOAD_KEYSTORE_PASSWORD"
+            echo "keyPassword=$UPLOAD_KEYSTORE_PASSWORD"
+            echo "keyAlias=$UPLOAD_KEY_ALIAS"
+          } > android/key.properties
+          for i in 1 2 3; do
+            if flutter build appbundle --release \
+                --build-name=1.0.${{ github.run_number }} \
+                --build-number=${{ github.run_number }}; then
+              break
+            fi
+            if [ "$i" = 3 ]; then exit 1; fi
+            sleep $((i * 60))
+          done
+          rm -f android/app/upload.jks android/key.properties
+          mkdir -p play
+          cp build/app/outputs/bundle/release/app-release.aab play/Patika-${{ github.run_number }}.aab
+
+      - name: AAB'yi artifact olarak yükle
+        if: hashFiles('play/*.aab') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: Patika-play-aab
+          path: play/*.aab
+          retention-days: 30
 
       - name: Artifact olarak yükle
         uses: actions/upload-artifact@v4

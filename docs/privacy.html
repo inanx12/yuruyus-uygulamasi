@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patika — Gizlilik Politikası / Privacy Policy</title>
+<meta name="description" content="Patika yürüyüş uygulamasının gizlilik politikası. Privacy policy of the Patika walking app.">
+<link rel="icon" href="icon.png">
+<style>
+  :root { --bg:#ffffff; --fg:#15181d; --muted:#5b6270; --card:#f4f6f9; --line:#e3e7ee; --accent:#f06a12; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#15181d; --fg:#eef1f5; --muted:#a6adba; --card:#1e232a; --line:#2c323b; --accent:#ff8a3d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font:16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+  header { display:flex; align-items:center; gap:14px; margin-bottom:8px; }
+  header img { width:56px; height:56px; border-radius:14px; }
+  h1 { font-size: 1.7rem; margin: 0; line-height:1.2; }
+  h2 { font-size: 1.25rem; margin: 40px 0 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.02rem; margin: 22px 0 4px; }
+  p, li { color: var(--fg); }
+  .muted { color: var(--muted); font-size: .92rem; }
+  .tldr { background: var(--card); border-radius: 14px; padding: 14px 18px; margin: 18px 0; }
+  .lang { display:flex; gap:10px; margin: 14px 0 0; }
+  .lang a { padding: 6px 12px; border-radius: 999px; background: var(--card); text-decoration:none; color: var(--fg); font-weight:600; font-size:.9rem; }
+  a { color: var(--accent); }
+  table { width:100%; border-collapse: collapse; font-size: .93rem; margin: 8px 0; }
+  th, td { text-align:left; vertical-align: top; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <img src="icon.png" alt="">
+  <div>
+    <h1>Patika — Gizlilik Politikası</h1>
+    <div class="muted">Yürürlük tarihi: 19 Aralık 2026 · Effective: 19 December 2026</div>
+  </div>
+</header>
+<nav class="lang"><a href="#tr">Türkçe</a><a href="#en">English</a></nav>
+
+<!-- ============================== TÜRKÇE ============================== -->
+<section id="tr" lang="tr">
+<div class="tldr"><strong>Kısaca:</strong> Patika'nın hesabı, sunucusu, reklamı ve analitik takibi yoktur.
+Profilin, yürüyüşlerin ve rotaların yalnızca telefonunda saklanır. Geliştirici bu verilere
+erişemez, onları satmaz veya kimseyle paylaşmaz.</div>
+
+<p>Bu politika, Android için <strong>Patika</strong> yürüyüş uygulamasının (paket adı
+<code>io.github.inanx12.patika</code>) hangi verileri nasıl işlediğini açıklar. Patika, Google Play'de
+geliştirici olarak adı geçen bağımsız geliştirici tarafından yayımlanır.</p>
+
+<h2>1. Telefonunda işlenen veriler</h2>
+<table>
+  <tr><th>Veri</th><th>Neden</th><th>Nerede</th></tr>
+  <tr><td>Profil: adın, cinsiyet, yaş, boy, kilo, günlük hedef</td>
+      <td>Kişisel kalori hesabı, hedef takibi, bildirimlerde adınla hitap</td><td>Yalnızca telefon</td></tr>
+  <tr><td>Hassas konum (GPS)</td>
+      <td>Yalnızca sen bir yürüyüş kaydederken: rota, mesafe, hız ve eğim hesabı</td><td>Yalnızca telefon</td></tr>
+  <tr><td>Yürüyüş kayıtları (rota, süre, mesafe, hız, tırmanış, kalori)</td>
+      <td>Geçmiş, özetler, seri ve istatistikler</td><td>Yalnızca telefon</td></tr>
+  <tr><td>Fiziksel aktivite (hareket tanıma, adım sayacı)</td>
+      <td>İsteğe bağlı “Yürüyüşü algıla” özelliği: yürümeye başladığını fark edip haber vermek</td><td>Yalnızca telefon</td></tr>
+  <tr><td>Health Connect verileri (isteğe bağlı, aşağıya bakın)</td>
+      <td>Yürüyüşleri Health Connect'e yazmak, günlük adımları göstermek</td><td>Telefon / Health Connect</td></tr>
+  <tr><td>Ayarlar, seri ve hatırlatma saatleri</td><td>Uygulamanın çalışması</td><td>Yalnızca telefon</td></tr>
+</table>
+
+<h3>Konum</h3>
+<p>Konum yalnızca sen “Başla”ya bastıktan sonra ve kayıt sürerken kullanılır. Ekran kapalıyken
+kayıt sürsün diye Android'in ön plan hizmeti kullanılır ve bu sırada kalıcı bir bildirim görünür.
+Patika arka plan konum izni (“Her zaman izin ver”) istemez; kayıt yokken konumuna bakmaz.</p>
+
+<h3>Health Connect</h3>
+<p>Health Connect'e bağlanmak isteğe bağlıdır. Bağlanırsan Patika:</p>
+<ul>
+  <li><strong>Yazar:</strong> kaydettiğin yürüyüşleri egzersiz oturumu olarak; mesafe, aktif ve toplam
+      kalori, tırmanış ve (izin verirsen) egzersiz rotası.</li>
+  <li><strong>Okur:</strong> yalnızca adım sayısını; günlük adımları, saatlik aktivite grafiğini ve
+      hatırlatma metinlerini göstermek için.</li>
+</ul>
+<p>Health Connect'ten alınan veriler telefondan çıkmaz, reklam veya profil oluşturma için kullanılmaz,
+satılmaz ve kimseyle paylaşılmaz. Health Connect'ten alınan bilgilerin kullanımı, Sınırlı Kullanım
+(Limited Use) gereklilikleri dahil olmak üzere
+<a href="https://support.google.com/googleplay/android-developer/answer/12991134">Health Connect İzinleri politikasına</a>
+uygundur. İzinleri istediğin an Health Connect ayarlarından geri alabilirsin.</p>
+
+<h3>Bildirimler</h3>
+<p>Hatırlatmalar ve yürüyüş bildirimleri telefonunda oluşturulur. Hiçbir bildirim sunucudan gönderilmez.</p>
+
+<h2>2. Telefondan çıkan veriler</h2>
+<h3>Harita görüntüleri</h3>
+<p>Haritayı çizmek için görüntüler (karolar) HTTPS üzerinden şu sunuculardan indirilir:
+açık temada <a href="https://osmfoundation.org/wiki/Privacy_Policy">OpenStreetMap Vakfı</a>,
+koyu temada <a href="https://carto.com/privacy">CARTO</a>. Her internet isteğinde olduğu gibi bu
+sunucular IP adresini, uygulama adını ve istenen harita parçalarını (yani haritada baktığın bölgeyi)
+görebilir. Rotan, profilin veya başka bir kişisel bilgin bu sunuculara gönderilmez.</p>
+
+<h3>Senin başlattığın yedekler</h3>
+<p>“Yedekle” özelliği, verilerini senin seçtiğin konuma (ör. telefon depolaması veya Google Drive) bir
+dosya olarak kaydeder. Bu dosyanın nereye gideceğine sen karar verirsin; geliştirici ona erişemez.</p>
+
+<h3>Android otomatik yedekleme</h3>
+<p>Telefonunda Google yedeklemesi açıksa Android, profilini, ayarlarını ve yürüyüşlerini Google
+hesabına yedekleyebilir ve yeni telefona aktarabilir. Bu Android'in kendi özelliğidir; geliştirici bu
+yedeklere erişemez. Telefonun ayarlarından kapatabilirsin.</p>
+
+<h2>3. Neler yok</h2>
+<ul>
+  <li>Hesap, giriş veya sunucu yok.</li>
+  <li>Reklam, reklam kimliği, analitik veya çökme raporlama SDK'sı yok.</li>
+  <li>Veri satışı veya üçüncü taraflarla paylaşım yok.</li>
+</ul>
+
+<h2>4. Saklama ve silme</h2>
+<p>Veriler, sen silene kadar telefonunda kalır. Tek bir yürüyüşü uygulama içinden silebilir,
+tüm verileri uygulamayı kaldırarak veya Ayarlar › Uygulamalar › Patika › Depolama › Verileri temizle
+yoluyla silebilirsin. Health Connect'e yazılan veriler Health Connect ayarlarından silinebilir.
+Geliştiricide senin verilerin bulunmadığı için silinecek bir sunucu kaydı da yoktur.</p>
+
+<h2>5. Güvenlik</h2>
+<p>Veriler Android'in uygulamaya özel depolama alanında tutulur ve diğer uygulamalar erişemez. Harita
+istekleri şifreli (HTTPS) bağlantı kullanır.</p>
+
+<h2>6. Çocuklar</h2>
+<p>Patika 13 yaş altı çocuklara yönelik değildir ve bilerek onlardan veri toplamaz.</p>
+
+<h2>7. Değişiklikler ve iletişim</h2>
+<p>Bu politika değişirse güncel sürüm bu sayfada, yeni yürürlük tarihiyle yayımlanır.
+Soruların için: <a href="https://github.com/inanx12/yuruyus-uygulamasi/issues">GitHub üzerinden</a>
+veya Google Play sayfasındaki geliştirici e-posta adresinden ulaşabilirsin.</p>
+</section>
+
+<!-- ============================== ENGLISH ============================== -->
+<section id="en" lang="en">
+<h2 style="border-top:2px solid var(--line); margin-top:56px">Patika — Privacy Policy (English)</h2>
+<div class="tldr"><strong>In short:</strong> Patika has no account, no server, no ads and no analytics.
+Your profile, walks and routes are stored only on your phone. The developer cannot access this data,
+does not sell it and does not share it with anyone.</div>
+
+<p>This policy explains how the <strong>Patika</strong> walking app for Android (package
+<code>io.github.inanx12.patika</code>) handles data. Patika is published by the independent developer
+named as the developer on Google Play.</p>
+
+<h3>1. Data processed on your device</h3>
+<table>
+  <tr><th>Data</th><th>Why</th><th>Where</th></tr>
+  <tr><td>Profile: your name, sex, age, height, weight, daily goal</td>
+      <td>Personal calorie estimates, goal tracking, addressing you by name in notifications</td><td>Device only</td></tr>
+  <tr><td>Precise location (GPS)</td>
+      <td>Only while you record a walk: route, distance, speed and slope</td><td>Device only</td></tr>
+  <tr><td>Walk records (route, duration, distance, speed, elevation gain, calories)</td>
+      <td>History, summaries, streak and statistics</td><td>Device only</td></tr>
+  <tr><td>Physical activity (activity recognition, step counter)</td>
+      <td>Optional “Detect walks” feature that notices when you start walking</td><td>Device only</td></tr>
+  <tr><td>Health Connect data (optional, see below)</td>
+      <td>Writing walks to Health Connect, showing daily steps</td><td>Device / Health Connect</td></tr>
+  <tr><td>Settings, streak and reminder times</td><td>App functionality</td><td>Device only</td></tr>
+</table>
+
+<p><strong>Location</strong> is used only after you tap “Start” and while a walk is being recorded. A
+foreground service with a persistent notification keeps the recording running while the screen is off.
+Patika does not request background location (“Allow all the time”).</p>
+
+<p><strong>Health Connect</strong> is optional. If you connect, Patika <em>writes</em> your recorded walks
+as exercise sessions with distance, active and total calories, elevation gained and (if you allow it) the
+exercise route, and <em>reads</em> only step counts to show daily steps, the hourly activity chart and
+reminder texts. Data obtained from Health Connect never leaves your device, is not used for advertising
+or profiling, is not sold and is not shared. The use of information received from Health Connect will
+adhere to the <a href="https://support.google.com/googleplay/android-developer/answer/12991134">Health Connect Permissions policy</a>,
+including the Limited Use requirements. You can revoke access at any time in Health Connect settings.</p>
+
+<p><strong>Notifications</strong> (reminders, walk status) are generated on the device. Nothing is pushed
+from a server.</p>
+
+<h3>2. Data that leaves your device</h3>
+<p><strong>Map tiles.</strong> Map images are downloaded over HTTPS from the
+<a href="https://osmfoundation.org/wiki/Privacy_Policy">OpenStreetMap Foundation</a> (light theme) and
+<a href="https://carto.com/privacy">CARTO</a> (dark theme). Like any web request, these servers can see
+your IP address, the app name and which map tiles are requested (that is, the area you are looking at).
+Your route, profile or other personal information is not sent to them.</p>
+<p><strong>Backups you start.</strong> The “Back up” feature saves your data as a file to a location you
+choose (for example device storage or Google Drive). You decide where it goes; the developer has no access.</p>
+<p><strong>Android Auto Backup.</strong> If Google backup is enabled on your phone, Android may back up your
+profile, settings and walks to your Google account and restore them on a new phone. This is an Android
+feature; the developer cannot access these backups. You can turn it off in your phone's settings.</p>
+
+<h3>3. What Patika does not do</h3>
+<ul>
+  <li>No accounts, sign-in or servers.</li>
+  <li>No ads, advertising ID, analytics or crash-reporting SDKs.</li>
+  <li>No selling or sharing of data with third parties.</li>
+</ul>
+
+<h3>4. Retention and deletion</h3>
+<p>Data stays on your device until you delete it. You can delete a single walk in the app, or delete all
+data by uninstalling the app or via Settings › Apps › Patika › Storage › Clear data. Data written to
+Health Connect can be deleted in Health Connect settings. The developer holds no copy of your data, so
+there is no server-side record to delete.</p>
+
+<h3>5. Security</h3>
+<p>Data is kept in Android's app-private storage, which other apps cannot read. Map requests use
+encrypted (HTTPS) connections.</p>
+
+<h3>6. Children</h3>
+<p>Patika is not directed at children under 13 and does not knowingly collect data from them.</p>
+
+<h3>7. Changes and contact</h3>
+<p>If this policy changes, the updated version will be published on this page with a new effective date.
+Questions: <a href="https://github.com/inanx12/yuruyus-uygulamasi/issues">via GitHub</a> or the developer
+email address shown on the Google Play listing.</p>
+</section>
+</main>
+</body>
+</html>
